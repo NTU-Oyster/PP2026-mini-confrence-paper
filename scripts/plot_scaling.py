@@ -41,6 +41,8 @@ def panels(name, col, ylabel, ideal, ylog):
             ax.fill_between(x, lo, hi, color=COLOR[s], alpha=0.12, lw=0)
         if ylog:
             ax.set_yscale("log", base=2)
+            ticks = [0.25, 0.5, 1, 2, 4, 8, 16]
+            ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
     axes[0].set_ylabel(ylabel)
     h, l = axes[0].get_legend_handles_labels()
     fig.legend(h, l, loc="outside upper center", ncol=4, frameon=False)
