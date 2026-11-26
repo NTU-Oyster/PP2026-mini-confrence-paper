@@ -3,8 +3,11 @@
 
 \paragraph{What the format buys.}
 On x86 the format of the reward sum selects the synchronization protocol. \Fix is the only
-format we tested that gets a native lock-free update without changing decisions. It is never
-slower than \Fcas, and under SMT it is up to \V{ratio:m1:b1e6:p16:F64_CAS/FIX64}$\times$ faster.
+format we tested that gets a native lock-free update without changing decisions. Without
+contention it is slightly slower than \Fcas (ratio \V{ratio:m1:b1e6:p1:F64_CAS/FIX64} on one
+thread and \V{ratio:m64:b1e6:p4:F64_CAS/FIX64} with $m=64$ on 4 threads, from the scaling and
+rounding to an integer). Under heavy contention it is faster, up to
+\V{ratio:m1:b1e6:p16:F64_CAS/FIX64}$\times$ under SMT.
 Narrower floating-point formats save memory that this workload does not need, and they pay
 for it in accuracy at large budgets. On this machine, a node smaller than 32 bytes was not
 faster. FP32 is safe only while the sums stay well below $2^{24}$ times the reward
@@ -41,8 +44,9 @@ game-theoretic optimum. The 8-thread $10^7$ cell uses 250 states and one seed.
 We treated the numeric format of the node statistics as a design dimension of tree-parallel
 ISMCTS and measured its effect on synchronization cost and on decision quality in the same
 experiments. On heads-up limit Hold'em, 64-bit fixed point with native \texttt{fetch\_add}
-is the best format: it is as accurate as FP64 at every budget we tested and at least as fast
-as any floating-point CAS loop, with the largest advantage under SMT. A per-node lock is the
+is the best format: it is as accurate as FP64 at every budget we tested and faster than a
+floating-point CAS loop when the hot nodes are heavily contended, most of all under SMT. When
+there is little contention it costs a few percent. A per-node lock is the
 slowest choice. FP32 begins to change decisions at $10^7$ iterations, and BF16 cannot hold a
 running sum at all. These differences are secondary to the granularity of the work. With one
 rollout per leaf no shared-tree format beats the sequential search, and root parallelization

@@ -121,9 +121,10 @@ the same few cache lines.
 Table~\ref{tab:ratios} compares formats on identical runs. The lock costs
 \V{ratio:m1:b1e6:p8:F64_LOCK/F64_CAS}$\times$ the time of the CAS loop on 8 threads. Its
 holder must win the line twice, once to take the lock and once to release it, while a waiting
-thread keeps reading the line, which plausibly explains the gap. \Fix is faster than \Fcas by a factor of
-\V{ratio:m1:b1e6:p8:F64_CAS/FIX64} on 8 physical cores but \V{ratio:m1:b1e6:p16:F64_CAS/FIX64}
-under SMT. Our interpretation is that two hardware threads sharing a core lengthen the window
+thread keeps reading the line, which plausibly explains the gap. \Fix is slower than \Fcas on one thread
+(ratio \V{ratio:m1:b1e6:p1:F64_CAS/FIX64}), where the conversion to an integer is pure
+overhead. Under contention it is faster by a factor of \V{ratio:m1:b1e6:p8:F64_CAS/FIX64} on 8
+physical cores and \V{ratio:m1:b1e6:p16:F64_CAS/FIX64} under SMT. Our interpretation is that two hardware threads sharing a core lengthen the window
 between the load and the CAS of a retry loop, which a single \texttt{lock xadd} does not
 have. With $m=64$ on 8 threads the two are equal
 (\V{ratio:m64:b1e6:p8:F64_CAS/FIX64}$\times$); the gap reappears under SMT. The smaller \Fthirtytwo node
@@ -165,10 +166,10 @@ budget and both thread counts (\eg
 value error is also the same (\V{mae:p1:b1e7:FIX64} vs.\ \V{mae:p1:b1e7:F64_CAS}).
 
 \paragraph{FP32.}
-\Fthirtytwo matches FP64 up to $10^6$ iterations. At $10^7$ its agreement drops by
-\V{agdn:p1:b1e7:F32_CAS} points [\V{agdlo:p1:b1e7:F32_CAS}, \V{agdhi:p1:b1e7:F32_CAS}] with
-one thread and by \V{agdn:p8:b1e7:F32_CAS} points [\V{agdlo:p8:b1e7:F32_CAS},
-\V{agdhi:p8:b1e7:F32_CAS}] with 8 threads, and its root value error is ten times that of FP64
+\Fthirtytwo matches FP64 up to $10^6$ iterations. At $10^7$ its paired difference in
+agreement is \V{agd:p1:b1e7:F32_CAS} points [\V{agdlo:p1:b1e7:F32_CAS},
+\V{agdhi:p1:b1e7:F32_CAS}] with one thread and \V{agd:p8:b1e7:F32_CAS} points
+[\V{agdlo:p8:b1e7:F32_CAS}, \V{agdhi:p8:b1e7:F32_CAS}] with 8 threads, and its root value error is ten times that of FP64
 (\V{mae:p1:b1e7:F32_CAS} vs.\ \V{mae:p1:b1e7:F64_CAS}). This is the swamping effect of
 \S\ref{sec:method}: at $10^7$ visits the sums of the most visited actions can exceed $2^{17}$,
 where every reward is rounded to a multiple of $2^{-6}$. The extra errors are mostly a reference raise replaced
@@ -176,8 +177,8 @@ by a call (\V{conf:b1e7:F32_CAS:raise>call} runs against \V{conf:b1e7:F64_CAS:ra
 \Fcas).
 
 \paragraph{BF16.}
-\Fbf agrees on only \V{ag:p1:b1e4:BF16_CAS}--\V{ag:p1:b1e7:BF16_CAS}\% of runs, and it does not
-improve with budget. Its sums stop growing once the spacing exceeds the corrections, so the
+\Fbf agrees on only \V{ag:p1:b1e7:BF16_CAS}--\V{ag:p1:b1e4:BF16_CAS}\% of runs at
+$10^4$--$10^7$ iterations, and it does not improve with budget. Its sums stop growing once the spacing exceeds the corrections, so the
 mean reward of frequently visited actions is wrong at any budget. Most of its errors again
 replace a raise by a call (\V{conf:b1e7:BF16_CAS:raise>call} runs at $10^7$).
 
@@ -223,9 +224,9 @@ difference vanishes (\V{pdr:t100ms:m64:FIX64} [\V{pdrlo:t100ms:m64:FIX64},
 parallelization; it fails under SMT.}
 We fit $T(p)=T_1\,(s+(1-s)/p)+c\,(p-1)$ to the median times of each format, $m$ and budget,
 with $T_1$ measured and $s,c\ge0$, by least squares on $p\in\{1,2,4\}$
-(Figure~\ref{fig:model}). The linear contention term is almost never needed ($c=0$ in most
-fits). Instead $s$ exceeds 1 for $m\le8$ (\eg \V{mods:m1:b1e6:F64_CAS:p8} for \Fcas with
-$m=1$). The time approaches a constant $sT_1$ that is longer than the sequential run: once
+(Figure~\ref{fig:model}). The linear contention term is zero in \V{modczero} of the \V{modfits} fits. Instead $s$
+exceeds 1 in \V{modsgtonemle8} of the \V{modfitsmle8} fits with $m\le8$ (\eg
+\V{mods:m1:b1e6:F64_CAS:p8} for \Fcas with $m=1$). The time approaches a constant $sT_1$ that is longer than the sequential run: once
 the hot lines are saturated, adding threads adds neither throughput nor further cost.
 Predicting 16 threads from 1--8 gives errors of \V{modmae:p16:tree}\% (tree, at most
 \V{modmax:p16:tree}\%) and \V{modmae:p16:root}\% (root). The model treats a hardware thread
