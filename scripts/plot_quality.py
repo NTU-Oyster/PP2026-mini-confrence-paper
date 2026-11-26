@@ -2,6 +2,8 @@
 """Figures 5-6: agreement against budget, and the speed-quality plane."""
 import csv
 
+from matplotlib.ticker import NullFormatter
+
 from common import COLOR, MARK, NAME, SERIES, SUMMARY, save, style
 
 plt = style()
@@ -27,7 +29,7 @@ fig.legend(h, l, loc="outside upper center", ncol=4, frameon=False)
 save(fig, "fig5_agreement")
 
 pr = list(csv.DictReader(open(SUMMARY / "pareto.csv")))
-fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.6), sharey=True)
+fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.6), sharex=True, sharey=True)
 T = "0.01"
 for ax, m in zip(axes, ["1", "8", "64"]):
     for s in SERIES:
@@ -38,6 +40,7 @@ for ax, m in zip(axes, ["1", "8", "64"]):
         ax.scatter([float(v["rollouts_per_s_med"])], [float(v["agreement"])], s=28, zorder=3,
                    color=COLOR[s], marker=MARK[s], label=NAME[s], edgecolor="white", lw=0.4)
     ax.set_xscale("log")
+    ax.xaxis.set_minor_formatter(NullFormatter())
     ax.set_xlabel("Rollouts per second")
     ax.set_title(f"m = {m}")
 axes[0].set_ylabel("Agreement with reference")
