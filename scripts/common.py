@@ -15,8 +15,8 @@ SERIES = ["F64_LOCK", "F64_CAS", "F32_CAS", "FIX64", "BF16_CAS", "root", "pimc"]
 COLOR = dict(zip(SERIES, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300",
                           "#6250d6"]))
 MARK = dict(zip(SERIES, ["o", "s", "^", "D", "v", "P", "X"]))
-NAME = {"F64_LOCK": "F64 lock", "F64_CAS": "F64 CAS", "F32_CAS": "F32 CAS", "FIX64": "FIX64",
-        "BF16_CAS": "BF16 CAS", "root": "Root-parallel", "pimc": "PIMC"}
+NAME = {"F64_LOCK": "F64-lock", "F64_CAS": "F64-CAS", "F32_CAS": "F32-CAS", "FIX64": "FIX64",
+        "BF16_CAS": "BF16-CAS", "root": "Root-parallel", "pimc": "PIMC"}
 
 
 def load(pattern):

@@ -73,6 +73,36 @@ def scaling():
                     speedup_med=np.median(v)) for k, v in sorted(st.items())])
 
 
+def paired():
+    """Time ratio of two series on the same (state, seed, m, budget, p): ratio > 1 means the
+    second series is faster. Median ratio, with a 95% bootstrap interval resampling states."""
+    rng = np.random.default_rng(3)
+    t = {}
+    for r in load("scaling/*.csv"):
+        t[r["playouts"], r["budget"], int(r["threads"]), series_of(r), r["state_id"], r["seed"]] = (
+            float(r["wall_time_s"]))
+    out = []
+    pairs = [("F64_CAS", "FIX64"), ("F64_LOCK", "FIX64"), ("F64_LOCK", "F64_CAS"),
+             ("F64_CAS", "F32_CAS"), ("F64_CAS", "BF16_CAS"), ("F64_CAS", "root")]
+    keys = sorted({k[:3] for k in t})
+    for m, b, p in keys:
+        for a, c in pairs:
+            per = collections.defaultdict(list)
+            for k, v in t.items():
+                if k[:4] == (m, b, p, a) and (m, b, p, c, k[4], k[5]) in t:
+                    per[k[4]].append(np.log(v / t[m, b, p, c, k[4], k[5]]))
+            if not per:
+                continue
+            # Geometric mean of the per-run ratios, per state; bootstrap over states.
+            st = np.array([np.mean(x) for x in per.values()])
+            idx = rng.integers(0, len(st), (2000, len(st)))
+            lo, hi = np.percentile(st[idx].mean(1), [2.5, 97.5])
+            out.append(dict(playouts=m, budget=b, threads=p, slower=a, faster=c, states=len(st),
+                            ratio=float(np.exp(st.mean())), ratio_lo=float(np.exp(lo)),
+                            ratio_hi=float(np.exp(hi))))
+    write_csv("paired.csv", out)
+
+
 def reference():
     """Majority action per state over the three reference seeds. If all three differ,
     the action with the largest total visit count. Value: mean over the seeds."""
@@ -134,6 +164,22 @@ def quality(ref):
     write_csv("quality.csv", out)
 
 
+def confusion(ref):
+    """Disagreements with the reference by (reference action, chosen action), p = 1."""
+    act = ("fold", "call", "raise")
+    out = []
+    for budget in ("10000", "100000", "1000000", "10000000"):
+        rows = [r for r in load(f"quality/p1_N{budget}_*.csv") if int(r["state_id"]) in ref]
+        for f in ("F64_CAS", "F32_CAS", "FIX64", "BF16_CAS"):
+            c = collections.Counter((ref[int(r["state_id"])][0], int(r["action"]))
+                                    for r in rows if r["format"] == f)
+            for (a, b), n in sorted(c.items()):
+                if a != b:
+                    out.append(dict(budget=budget, series=f, reference=act[a], chosen=act[b],
+                                    runs=n))
+    write_csv("confusion.csv", out)
+
+
 def pareto(ref):
     rng = np.random.default_rng(2)
     groups = collections.defaultdict(list)
@@ -149,8 +195,12 @@ def pareto(ref):
             a, lo, hi = boot_ci([np.mean([x[0] for x in table[f][s]]) for s in states], rng)
             e = np.mean([np.mean([x[1] for x in table[f][s]]) for s in states])
             rps = np.median([x[2] for s in states for x in table[f][s]])
+            # Paired against root parallelization on the same states.
+            d, dlo, dhi = boot_ci([np.mean([x[0] for x in table[f][s]])
+                                   - np.mean([x[0] for x in table["root"][s]]) for s in states], rng)
             out.append(dict(seconds=t, playouts=m, series=f, states=len(states), agreement=a,
-                            agree_lo=lo, agree_hi=hi, value_mae=e, rollouts_per_s_med=rps))
+                            agree_lo=lo, agree_hi=hi, value_mae=e, rollouts_per_s_med=rps,
+                            minus_root=d, minus_root_lo=dlo, minus_root_hi=dhi))
     write_csv("pareto.csv", out)
 
 
@@ -161,7 +211,9 @@ def match():
 
 if __name__ == "__main__":
     scaling()
+    paired()
     ref = reference()
     quality(ref)
+    confusion(ref)
     pareto(ref)
     match()

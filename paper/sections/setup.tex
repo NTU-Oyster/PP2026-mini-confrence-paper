@@ -1,0 +1,59 @@
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Platform.}
+Table~\ref{tab:env} lists the machine. Every job ran on the same node of a shared Slurm
+cluster with a 16-CPU allocation: 8 physical cores and their SMT siblings, all on one socket.
+OpenMP threads are bound with \texttt{OMP\_PROC\_BIND=close} and \texttt{OMP\_PLACES=cores},
+so $p\le8$ uses one thread per physical core and $p=16$ uses both hardware threads of each
+core. Other users' jobs could run on the remaining cores of the node, so we logged the load
+average before and after each block of runs and found no outliers. Hardware performance
+counters were not available to unprivileged users (\texttt{perf\_event\_paranoid}$\,=4$).
+
+\begin{table}[t]
+\caption{Hardware and software environment (from \texttt{lscpu} and the build log, recorded
+  by every job).}
+\label{tab:env}
+\small
+\input{generated/tab_env}
+\end{table}
+
+\paragraph{Decision states.}
+A fixed generator produces 1000 HULH decision points: 250 per betting round, each with random
+hole cards and board and a random non-folding betting history. All experiments use these
+states.
+
+\paragraph{Scaling (RQ1, RQ2).}
+We run 100 states $\times$ 5 seeds for every combination of scheme and format,
+$p\in\{1,2,4,8,16\}$, $m\in\{1,8,64\}$ and budgets $N\in\{10^5,10^6\}$ iterations (strong
+scaling). The sequential baseline runs on the same state and seed. Speedup is the sequential
+time divided by the parallel time of the same run; we report the median and interquartile
+range over the 500 runs. Timing covers the search only, including thread start-up. Because
+formats and schemes can follow different paths (\Fbf takes \V{upi:m1:b1e6:p1:BF16_CAS}
+reward updates per iteration against \V{upi:m1:b1e6:p1:F64_CAS} for \Fcas), we also report
+the wall time per node visit. For pairwise comparisons between formats we use the
+geometric mean of the per-run time ratio. Its 95\% confidence interval comes from a
+bootstrap over states.
+
+\paragraph{Decision quality (RQ3).}
+The reference action for each state is the majority action of three \Fcas runs with
+$10^7$ iterations, $p=1$ and seeds that no other run uses. All three agree on
+\V{ref:unanimous}\% of the states. We then run every format with $N\in\{10^4,\dots,10^7\}$,
+$m=1$ and three new seeds, once with $p=1$ (formats differ only in arithmetic) and once with
+$p=8$ (arithmetic plus parallel nondeterminism). The $p=8$, $N=10^7$ cell is limited to 250
+states and one seed. The metric is \emph{agreement}: the fraction of runs whose chosen action
+equals the reference. We also report the mean absolute error of the root value. Even \Fcas
+with a different seed does not reach 100\% agreement, so each format is compared with
+\Fcas on the same states and seeds (the \emph{noise floor}). We report the paired
+difference with a 95\% bootstrap interval over states.
+
+\paragraph{Equal time.}
+For the speed--quality trade-off, every scheme gets the same wall-clock limit (1, 10 or
+100\,ms) on 8 threads, for $m\in\{1,8,64\}$, on all 1000 states with one seed.
+
+\paragraph{Sanity check.}
+Duplicate matches (each deal played twice with seats swapped, \V{pairs} pairs) against a
+random player, an always-call player and a rule-based player check that the agents are
+reasonable. The rule-based player estimates its equity against a random hand by Monte Carlo.
+It raises above 60\% equity, folds when the equity is below the pot odds, and calls
+otherwise.

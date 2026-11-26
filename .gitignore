@@ -9,3 +9,4 @@ paper/*.out
 paper/*.fls
 paper/*.fdb_latexmk
 paper/ppopp-template.zip
+paper/main.pdf

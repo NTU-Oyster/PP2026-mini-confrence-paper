@@ -1,0 +1,51 @@
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{What the format buys.}
+On x86 the format of the reward sum selects the synchronization protocol. \Fix is the only
+format we tested that gets a native lock-free update without changing decisions. It is never
+slower than \Fcas, and under SMT it is up to \V{ratio:m1:b1e6:p16:F64_CAS/FIX64}$\times$ faster.
+Narrower floating-point formats save memory that this workload does not need, and they pay
+for it in accuracy at large budgets. On this machine, a node smaller than 32 bytes was not
+faster. FP32 is safe only while the sums stay well below $2^{24}$ times the reward
+resolution. That bound depends on the budget, which makes FP32 a poor default for searches
+that may run longer.
+
+\paragraph{When to share a tree.}
+The format only matters when tree parallelization is used at all. With cheap iterations and
+a tiny tree, root parallelization is several times faster and gives equal or better
+decisions. A shared tree is worth its synchronization cost only when the work between
+updates is long enough. In our runs that meant 64 rollouts per leaf; then pooling the
+iterations in one tree gives better decisions at equal time than splitting them over
+private trees.
+
+\paragraph{Limitations.}
+(1) All measurements come from one machine and at most 8 physical cores of one socket;
+cross-socket and many-core behaviour are untested, and we make no general claims.
+(2) We could not use hardware counters, so the cache-line explanations in
+\S\ref{sec:rq2} are inferences from timing and retry counts.
+(3) Open-loop nodes keyed only by public actions make the tree small and hot. A
+closed-loop tree, keyed by information sets including public cards, would be much larger and
+less contended, and the balance between formats may differ.
+(4) Rollouts are uniformly random and the agent loses to a simple rule-based player
+(Table~\ref{tab:match}). Our conclusions concern the cost and accuracy of the search, not
+playing strength.
+(5) Rollouts per leaf is a knob we added to vary contention. Real engines get longer
+iterations from heavier rollouts or neural evaluation instead.
+(6) Decision quality is measured against a high-budget FP64 reference, not against the
+game-theoretic optimum. The 8-thread $10^7$ cell uses 250 states and one seed.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We treated the numeric format of the node statistics as a design dimension of tree-parallel
+ISMCTS and measured its effect on synchronization cost and on decision quality in the same
+experiments. On heads-up limit Hold'em, 64-bit fixed point with native \texttt{fetch\_add}
+is the best format: it is as accurate as FP64 at every budget we tested and at least as fast
+as any floating-point CAS loop, with the largest advantage under SMT. A per-node lock is the
+slowest choice. FP32 begins to change decisions at $10^7$ iterations, and BF16 cannot hold a
+running sum at all. These differences are secondary to the granularity of the work. With one
+rollout per leaf no shared-tree format beats the sequential search, and root parallelization
+should be used. With expensive iterations a shared fixed-point tree gives the best decisions
+in short time limits. Future work includes closed-loop trees, multi-socket machines and
+measurements with hardware counters.

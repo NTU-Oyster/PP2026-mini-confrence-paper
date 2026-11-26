@@ -1,0 +1,64 @@
+%% Based on the PPoPP template in template/ppopp-template (acmart sigplan, 10pt).
+%% The course (NTU-PP-MiniConf 2026) requires visible line numbers, hence `review`.
+\documentclass[sigplan,10pt,review,anonymous]{acmart}
+\settopmatter{printfolios=true,printccs=false,printacmref=false}
+
+\acmConference[PPoPP '27]{The 32nd ACM SIGPLAN Annual Symposium on
+  Principles and Practice of Parallel Programming}{March 20--24, 2027}
+  {Salt Lake City, UT, USA}
+\acmYear{2027}
+\setcopyright{none}
+\acmISBN{}
+\acmDOI{}
+
+\usepackage{booktabs}
+\usepackage{xspace}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,arrows.meta}
+\graphicspath{{figures/}}
+
+%% Every number from the experiments is printed through \V{key}; the keys are defined in
+%% generated/values.tex by scripts/make_tex.py from results/summary/*.csv.
+\input{generated/values}
+\makeatletter
+\newcommand{\V}[1]{\ifcsname v@#1\endcsname\csname v@#1\endcsname\else
+  \textbf{??\detokenize{#1}}\PackageWarning{values}{Undefined value #1}\fi}
+\makeatother
+\newcommand{\fmt}[1]{\textsf{#1}}
+\newcommand{\Flock}{\fmt{F64-lock}\xspace}
+\newcommand{\Fcas}{\fmt{F64-CAS}\xspace}
+\newcommand{\Fthirtytwo}{\fmt{F32-CAS}\xspace}
+\newcommand{\Fix}{\fmt{FIX64}\xspace}
+\newcommand{\Fbf}{\fmt{BF16-CAS}\xspace}
+\newcommand{\eg}{e.g.,\xspace}
+\newcommand{\ie}{i.e.,\xspace}
+
+\bibliographystyle{ACM-Reference-Format}
+
+\begin{document}
+
+\title[Numeric Precision of Node Statistics in Parallel ISMCTS]{Numeric Precision of Node Statistics in Parallel ISMCTS for Texas Hold'em:
+  Speed, Synchronization, and Decision Quality}
+
+\author{Anonymous Author(s)}
+\affiliation{\institution{Anonymous Institution}\country{Anonymous}}
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\keywords{Monte Carlo tree search, tree parallelization, atomic operations,
+  fixed-point arithmetic, floating-point summation, imperfect-information games}
+
+\maketitle
+
+\input{sections/intro}
+\input{sections/background}
+\input{sections/method}
+\input{sections/setup}
+\input{sections/results}
+\input{sections/discussion}
+
+\bibliography{refs}
+
+\end{document}

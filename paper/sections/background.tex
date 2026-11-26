@@ -1,0 +1,55 @@
+\section{Background and Related Work}
+\label{sec:background}
+
+\paragraph{MCTS and ISMCTS.}
+Each MCTS iteration selects a path from the root by a bandit rule, typically UCB1
+(UCT)~\cite{auer2002ucb,kocsis2006uct}, expands one new node, simulates the rest of the
+game with a rollout policy, and adds the result to the statistics of every node on the
+path~\cite{browne2012survey}. In imperfect-information games the searcher does not know
+the hidden state. Single-observer ISMCTS~\cite{cowling2012ismcts} samples a
+\emph{determinization} (a full hidden state consistent with the searcher's information) at
+the start of every iteration and searches a tree of the searcher's information sets, so
+statistics from different determinizations are pooled in the same nodes.
+
+\paragraph{PIMC.}
+Perfect-information Monte Carlo samples $K$ determinizations, solves each one as a
+perfect-information game, and combines the root statistics. It is the classic baseline for
+card games. It suffers from \emph{strategy fusion}: it assumes that later decisions can
+depend on information the player will not have~\cite{frank1998search,long2010pimc}. Its $K$
+searches are independent, which makes it embarrassingly parallel.
+
+\paragraph{Parallel MCTS.}
+Chaslot et al.~\cite{chaslot2008parallel} classified parallel MCTS into leaf, root and tree
+parallelization. They introduced \emph{virtual loss}: a thread temporarily records a loss
+on the nodes it is visiting so that other threads choose different paths. Root
+parallelization runs independent trees and merges the root statistics. It needs no
+synchronization but does not share what one tree learns below the root. Tree
+parallelization shares one tree, with global or per-node locks. Enzenberger and
+M\"uller~\cite{enzenberger2010lockfree} removed the locks in the Go program Fuego and
+tolerated the resulting races in the node statistics. Mirsoleimani et
+al.~\cite{mirsoleimani2018lockfree} built lock-free tree parallelization on atomic
+operations and analyzed virtual loss~\cite{mirsoleimani2017virtualloss}. Sephton et
+al.~\cite{sephton2014parallel} parallelized ISMCTS with leaf, root, tree and tree with
+virtual loss on a strategy card game.
+
+\paragraph{Cost of atomic operations.}
+Schweizer et al.~\cite{schweizer2015atomics} measured atomic operations on x86. Their cost
+is dominated by where the cache line is, not by the operation itself; a contended line must
+move between cores on every update. An atomic integer add takes one such transfer. A CAS
+loop needs a load and a CAS, and it repeats both if another core wrote in between.
+
+\paragraph{Low-precision accumulation.}
+Recursive floating-point summation of $n$ terms has an error bound that grows with $n$ times
+the unit roundoff $u$~\cite{higham2002accuracy}. Once a running sum is large, every new term
+is rounded to the spacing of the sum, not of the term. BF16, with an 8-bit significand,
+is used for neural network training, typically with wider accumulators~\cite{kalamkar2019bf16}.
+
+\paragraph{Difference from prior work.}
+Prior parallel MCTS work treats the node statistics as given and varies the synchronization
+around them. Lock-free schemes either accept lost updates~\cite{enzenberger2010lockfree} or
+use atomics on a fixed type~\cite{mirsoleimani2018lockfree}. We make the numeric format the
+independent variable, because on x86 it decides which atomic protocol is available. We
+measure its effect on synchronization cost and on decision quality in the same experiments,
+and we separate the precision effect from search noise with an explicit FP64 noise floor.
+Sephton et al.~\cite{sephton2014parallel} already parallelized ISMCTS. We do not claim the
+parallel schemes as new; we compare the formats under them.
