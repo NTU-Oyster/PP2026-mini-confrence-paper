@@ -159,6 +159,7 @@ def ext_values(v):
         k = f"p{r['threads']}:b{B[r['budget']]}:{r['series']}"
         v["xag:" + k] = pct(r["agreement"])
         v["xagd:" + k] = pct(r["agree_minus_f64"])
+        v["xagdn:" + k] = pct(-float(r["agree_minus_f64"]))  # a loss, as a positive number
         v["xagdlo:" + k] = pct(r["diff_lo"])
         v["xagdhi:" + k] = pct(r["diff_hi"])
         v["xmae:" + k] = sci(r["value_mae"])
@@ -170,8 +171,14 @@ def ext_values(v):
         v["xpdr:" + k] = pct(r["minus_root"])
         v["xpdrlo:" + k] = pct(r["minus_root_lo"])
         v["xpdrhi:" + k] = pct(r["minus_root_hi"])
+        v["xpdf:" + k] = pct(r["minus_fix"])
+        v["xpdfn:" + k] = pct(-float(r["minus_fix"]))
+        v["xpdflo:" + k] = pct(r["minus_fix_lo"])
+        v["xpdfhi:" + k] = pct(r["minus_fix_hi"])
         x = float(r["rollouts_per_s_med"]) / 1e6
         v["xprps:" + k] = f"{x:.1f}" if x < 10 else f"{x:.0f}"
+        # Iterations per thread in the time limit (8 threads, m rollouts per iteration).
+        v["xpitp:" + k] = f"{float(r['rollouts_per_s_med']) * float(r['seconds']) / int(r['playouts']) / 8:,.0f}".replace(",", "\\,")
 
 
 def env_table():

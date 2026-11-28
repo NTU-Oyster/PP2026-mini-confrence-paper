@@ -180,8 +180,8 @@ summed after the search, so counting adds no shared writes.
 
 \paragraph{Correctness.}
 ThreadSanitizer (with \texttt{std::thread} in place of OpenMP, which it cannot
-instrument) reports no race in the parallel searches. A deliberately racy negative control
-triggers it. ISMCTS beats a random player in Leduc Hold'em. On river states, the
+instrument) reports no race in the parallel searches, including \Fpack and write
+combining (\S\ref{sec:pack}). A deliberately racy negative control triggers it. ISMCTS beats a random player in Leduc Hold'em. On river states, the
 mean reward of call and fold matches exact enumeration over all opponent hands.
 
 \subsection{Turning exactness into fewer atomics}
@@ -223,10 +223,13 @@ tree in a private buffer of at most 64 entries. It publishes each pending delta 
 \texttt{fetch\_add} after every $B$ of its own iterations and at the end of the search.
 During selection the thread adds its own pending deltas to the shared word, so it sees its
 own history at once; other threads see it up to $B$ iterations late, and a virtual loss on a
-buffered level is visible only to its owner. Integer addition is associative, so the
-statistics left in the tree after the search are exactly those of immediate publication.
-With one thread the search is bit-identical to \Fpack, and our tests check this. With a
-floating-point sum, every change in grouping would also change the rounding. The scheme is
+buffered level is visible only to its owner. Integer addition is associative, so delaying
+and merging changes \emph{when} other threads see an update but not its value: after the
+search, every node holds the exact sum of all terms that the threads added, as with immediate
+publication. With one thread the search is bit-identical to \Fpack, and our tests check
+this. With a floating-point sum, every change in grouping would also change the rounding.
+The same buffering would be exact for \Fix; we build it on \Fpack because one word per node
+also halves the number of words each flush must publish. The scheme is
 the per-thread batching of scalable statistics counters~\cite{dice2013counters} and of
 combining~\cite{hendler2010flat}, applied to the hot part of a search tree. $D$ and $B$
 interpolate between tree parallelization ($D=0$, which is \Fpack) and root parallelization

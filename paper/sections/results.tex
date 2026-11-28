@@ -19,7 +19,7 @@ picture, and all values are in \texttt{results/summary}.
 
 \textbf{Tree parallelization does not scale with one rollout per leaf; with 64 rollouts it
 reaches about half of the speedup of root parallelization.} Figure~\ref{fig:speedup} shows
-speedup over the sequential search and Figure~\ref{fig:efficiency} the efficiency.
+speedup over the sequential search (efficiency: Figure~\ref{fig:efficiency} in Appendix~\ref{app:extra}).
 
 With $m=1$, a sequential iteration takes only \V{iterns:m1:b1e6}\,ns, and every tree-parallel
 variant is slower than the sequential search for every $p\ge2$. On 8 threads the speedup is
@@ -45,14 +45,6 @@ less work than an ISMCTS iteration, so the comparison with the sequential ISMCTS
 two algorithms. Its self-speedup, relative to its own single-thread time, is
 \V{ssp:m1:b1e6:p8:pimc}$\times$ on 8 threads.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{fig3_efficiency}
-\caption{RQ1: parallel efficiency (speedup over the sequential search divided by threads),
-  same runs as Figure~\ref{fig:speedup}. PIMC exceeds 1 because its iterations are cheaper
-  than sequential ISMCTS iterations (see text).}
-\label{fig:efficiency}
-\end{figure*}
 
 \subsection{RQ2: Synchronization cost}
 \label{sec:rq2}
@@ -224,7 +216,7 @@ difference vanishes (\V{pdr:t100ms:m64:FIX64} [\V{pdrlo:t100ms:m64:FIX64},
 parallelization; it fails under SMT.}
 We fit $T(p)=T_1\,(s+(1-s)/p)+c\,(p-1)$ to the median times of each format, $m$ and budget,
 with $T_1$ measured and $s,c\ge0$, by least squares on $p\in\{1,2,4\}$
-(Figure~\ref{fig:model}). The linear contention term is zero in \V{modczero} of the \V{modfits} fits. Instead $s$
+(Figure~\ref{fig:model} in Appendix~\ref{app:extra}). The linear contention term is zero in \V{modczero} of the \V{modfits} fits. Instead $s$
 exceeds 1 in \V{modsgtonemle8} of the \V{modfitsmle8} fits with $m\le8$ (\eg
 \V{mods:m1:b1e6:F64_CAS:p8} for \Fcas with $m=1$). The time approaches a constant $sT_1$ that is longer than the sequential run: once
 the hot lines are saturated, adding threads adds neither throughput nor further cost.
@@ -232,27 +224,89 @@ Predicting 16 threads from 1--8 gives errors of \V{modmae:p16:tree}\% (tree, at 
 \V{modmax:p16:tree}\%) and \V{modmae:p16:root}\% (root). The model treats a hardware thread
 as a core and cannot capture SMT.
 
+
+\subsection{RQ5: Turning exactness into speed}
+\label{sec:rq5}
+Write combining makes a shared tree scale where no format of \S\ref{sec:rq1} does, with exact
+final statistics. It also loses decision quality per iteration, and in equal wall time this
+loss cancels the extra iterations in our workload.
+
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{fig7_model}
-\caption{RQ4: measured self-speedup (solid) and the model fitted on 1--4 threads (dashed),
-  $N=10^6$. The shaded region is predicted, not fitted.}
-\label{fig:model}
+\includegraphics[width=\textwidth]{fig8_pack}
+\caption{RQ5: speedup over the sequential search, $N=10^6$, median and interquartile range
+  over 100 states $\times$ 5 seeds. \Fc{D}{B} buffers the top $D$ levels and publishes every
+  $B$ iterations (\S\ref{sec:pack}). Root parallelization is taken from the main runs
+  (Fig.~\ref{fig:speedup}).}
+\label{fig:pack}
 \end{figure*}
 
-\subsection{Sanity check: matches}
-Table~\ref{tab:match} confirms that the agents are reasonable. ISMCTS beats the random and
-always-call players by a wide margin, so the search works. It loses to the rule-based player
-at both budgets. We believe this comes from single-observer ISMCTS sampling the opponent's
-cards uniformly, without inferring anything from the opponent's bets. We checked
-the search for implementation errors against exact river equities (\S\ref{sec:method}) and
-found none. PIMC at $10^5$ iterations wins less against the random and always-call players
-than at $10^4$ but loses less to the rule-based player; we did not investigate why.
+\paragraph{Packing alone.}
+\Fpack cuts the shared read-modify-writes from \V{xatom:m1:b1e6:p8:FIX64} to
+\V{xatom:m1:b1e6:p8:PACK64} per iteration. On one thread this pays: \Fpack is
+\V{xratio:m1:b1e6:p1:FIX64/PACK64}$\times$ faster than \Fix with $m=1$
+(\V{xratiolo:m1:b1e6:p1:FIX64/PACK64}--\V{xratiohi:m1:b1e6:p1:FIX64/PACK64}) and
+\V{xratio:m64:b1e6:p1:FIX64/PACK64}$\times$ with $m=64$. Under contention it does not
+(Fig.~\ref{fig:pack}). On 8 threads it is slower than \Fix (ratio
+\V{xratio:m1:b1e6:p8:FIX64/PACK64} with $m=1$, \V{xratio:m64:b1e6:p8:FIX64/PACK64} with
+$m=64$) and faster only on 16 SMT threads (\V{xratio:m1:b1e6:p16:FIX64/PACK64}). Each iteration
+still writes a root child's line twice, so the hot lines remain hot. We lack the counters to
+explain why one word is slower than two words on the same line.
 
-\begin{table}[t]
-\caption{Duplicate matches, \V{pairs} pairs per cell, in milli-big-blinds per hand with
-  95\% confidence interval (single-threaded agents; budget in iterations).}
-\label{tab:match}
-\small
-\input{generated/tab_match}
-\end{table}
+\paragraph{Write combining.}
+\Fc{4}{64} needs only \V{xatom:m1:b1e6:p8:PACK64_D4B64} shared atomics per iteration. With
+$m=1$ on 8 threads it runs \V{xsp:m1:b1e6:p8:PACK64_D4B64}$\times$ faster than the
+sequential search, against \V{xsp:m1:b1e6:p8:F64_CAS}$\times$ for \Fcas and
+\V{xsp:m1:b1e6:p8:FIX64}$\times$ for \Fix. It is the only shared tree in this study that
+beats the sequential search with one rollout per leaf. Its paired speedup over \Fcas is
+\V{xratio:m1:b1e6:p8:F64_CAS/PACK64_D4B64}$\times$
+(\V{xratiolo:m1:b1e6:p8:F64_CAS/PACK64_D4B64}--\V{xratiohi:m1:b1e6:p8:F64_CAS/PACK64_D4B64})
+on 8 threads and \V{xratio:m1:b1e6:p16:F64_CAS/PACK64_D4B64}$\times$ on 16. With $m=64$ it
+reaches \V{xsp:m64:b1e6:p8:PACK64_D4B64}$\times$, near root parallelization
+(\V{sp:m64:b1e6:p8:root}$\times$). With $m=1$ root parallelization stays well ahead
+(\V{sp:m1:b1e6:p8:root}$\times$).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig9_sweep}
+\caption{RQ5: sensitivity to the combining parameters. Left and middle: speedup over the
+  sequential search, $N=10^6$, median over 50 states $\times$ 2 seeds. Right: agreement with
+  the reference minus that of \Fcas on the same states, $N=10^5$, 8 threads, 1000 states,
+  one seed, with 95\% bootstrap intervals.}
+\label{fig:sweep}
+\end{figure*}
+
+Figure~\ref{fig:sweep} varies one parameter at a time. With $m=1$ on 8 threads, speedup grows
+slowly up to $D=3$ (\V{swsp:m1:p8:PACK64_D3B64}$\times$), jumps at $D=4$
+(\V{swsp:m1:p8:PACK64_D4B64}$\times$), and changes little beyond it. We did not measure how
+visits spread over depths, so we cannot say why the fourth level matters. Publishing every
+iteration ($B=1$) gives \V{swsp:m1:p8:PACK64_D4B1}$\times$; the gain flattens beyond $B=64$.
+
+\paragraph{Quality per iteration.}
+On one thread \Fpack matches \Fcas at every budget (paired differences
+\V{xagd:p1:b1e7:PACK64} to \V{xagd:p1:b1e5:PACK64} points, all intervals contain zero). On
+8 threads \Fc{2}{16} loses at most \V{xagdn:p8:b1e5:PACK64_D2B16} points, and all of its
+intervals contain zero. \Fc{4}{64} loses \V{xagdn:p8:b1e4:PACK64_D4B64} points at $10^4$
+iterations (\V{xagdlo:p8:b1e4:PACK64_D4B64} to \V{xagdhi:p8:b1e4:PACK64_D4B64}),
+\V{xagdn:p8:b1e5:PACK64_D4B64} at $10^5$ and \V{xagdn:p8:b1e6:PACK64_D4B64} at $10^6$, all
+significant. At $10^4$ this is close to the loss of root parallelization
+(\V{agdn:p8:b1e4:root} points). The mechanism predicts this. Other threads see an update at
+the top levels up to $B$ iterations late, and they do not see its virtual loss, so near the
+root the threads explore as if their trees were private. In the sweep
+(Fig.~\ref{fig:sweep}, right), only the extremes lose significantly: $D=$ all
+(\V{swagd:PACK64_D32B64} points) and $B=256$ (\V{swagd:PACK64_D4B256}). One interval of
+\Fpack also excludes zero (\V{xagd:p8:b1e7:PACK64} points at $10^7$; 250 states, one seed).
+Among twelve 8-thread comparisons, such a chance exclusion is likely.
+
+\paragraph{Equal time.}
+More iterations did not buy better decisions. With $m=1$ and 100\,ms, \Fc{4}{64} runs
+\V{xprps:t100ms:m1:PACK64_D4B64}\,M iterations per second against
+\V{xprps:t100ms:m1:FIX64}\,M for \Fix. Its agreement differs from that of \Fix by
+\V{xpdf:t100ms:m1:PACK64_D4B64} points (\V{xpdflo:t100ms:m1:PACK64_D4B64} to
+\V{xpdfhi:t100ms:m1:PACK64_D4B64}). For $m\in\{1,8\}$, every paired interval against \Fix
+contains zero, and root parallelization remains best with $m=1$. With $m=64$ and 10\,ms all
+shared trees beat root parallelization by
+\V{xpdr:t10ms:m64:FIX64}--\V{xpdr:t10ms:m64:PACK64_D2B16} points, and combining adds nothing
+over \Fix. At 1\,ms \Fc{4}{64} falls \V{xpdfn:t1ms:m64:PACK64_D4B64} points behind \Fix. Each of its
+threads then completes about \V{xpitp:t1ms:m64:PACK64_D4B64} iterations, so the top
+levels are published only a few times.

@@ -1,0 +1,38 @@
+\section{Additional figures}
+\label{app:extra}
+Figure~\ref{fig:efficiency} shows the parallel efficiency of the runs in Figure~\ref{fig:speedup}. Figure~\ref{fig:model} shows the contention model of \S\ref{sec:rq4}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3_efficiency}
+\caption{RQ1: parallel efficiency (speedup over the sequential search divided by threads),
+  same runs as Figure~\ref{fig:speedup}. PIMC exceeds 1 because its iterations are cheaper
+  than sequential ISMCTS iterations (see text).}
+\label{fig:efficiency}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig7_model}
+\caption{RQ4: measured self-speedup (solid) and the model fitted on 1--4 threads (dashed),
+  $N=10^6$. The shaded region is predicted, not fitted.}
+\label{fig:model}
+\end{figure*}
+
+\section{Sanity check: matches}
+\label{app:match}
+Table~\ref{tab:match} confirms that the agents are reasonable. ISMCTS beats the random and
+always-call players by a wide margin, so the search works. It loses to the rule-based player
+at both budgets. We believe this comes from single-observer ISMCTS sampling the opponent's
+cards uniformly, without inferring anything from the opponent's bets. We checked
+the search for implementation errors against exact river equities (\S\ref{sec:method}) and
+found none. PIMC at $10^5$ iterations wins less against the random and always-call players
+than at $10^4$ but loses less to the rule-based player; we did not investigate why.
+
+\begin{table}[!ht]
+\caption{Duplicate matches, \V{pairs} pairs per cell, in milli-big-blinds per hand with
+  95\% confidence interval (single-threaded agents; budget in iterations).}
+\label{tab:match}
+\small
+\input{generated/tab_match}
+\end{table}

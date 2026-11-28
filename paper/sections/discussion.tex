@@ -22,6 +22,17 @@ updates is long enough. In our runs that meant 64 rollouts per leaf; then poolin
 iterations in one tree gives better decisions at equal time than splitting them over
 private trees.
 
+\paragraph{What exactness buys.}
+Exact integer sums do not depend on the order of the additions. This makes the statistics
+order-independent, and it makes delaying and merging updates free of numerical side effects.
+Here, packing the visit count with the sum saves atomics but not time under contention.
+Write combining saves both, and its cost is staleness, not arithmetic. With a large
+interval or deep buffering, the shared tree drifts toward root parallelization, both in
+speed and in decision quality. The approach needs a known reward quantum and a known bound,
+which hold for chip counts, scores and win/draw/loss outcomes. A neural value would first have to be
+quantized, as in \Fix. The merging stays exact for the quantized terms, though the
+quantization itself rounds.
+
 \paragraph{Limitations.}
 (1) All measurements come from one machine and at most 8 physical cores of one socket;
 cross-socket and many-core behaviour are untested, and we make no general claims.
@@ -31,25 +42,28 @@ cross-socket and many-core behaviour are untested, and we make no general claims
 closed-loop tree, keyed by information sets including public cards, would be much larger and
 less contended, and the balance between formats may differ.
 (4) Rollouts are uniformly random and the agent loses to a simple rule-based player
-(Table~\ref{tab:match}). Our conclusions concern the cost and accuracy of the search, not
+(Table~\ref{tab:match}, Appendix~\ref{app:match}). Our conclusions concern the cost and accuracy of the search, not
 playing strength.
 (5) Rollouts per leaf is a knob we added to vary contention. Real engines get longer
 iterations from heavier rollouts or neural evaluation instead.
-(6) Decision quality is measured against a high-budget FP64 reference, not against the
+(6) The combining sweep uses 50 states and 2 seeds, and the equal-time runs one seed.
+(7) Decision quality is measured against a high-budget FP64 reference, not against the
 game-theoretic optimum. The 8-thread $10^7$ cell uses 250 states and one seed.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
 We treated the numeric format of the node statistics as a design dimension of tree-parallel
-ISMCTS and measured its effect on synchronization cost and on decision quality in the same
-experiments. On heads-up limit Hold'em, 64-bit fixed point with native \texttt{fetch\_add}
-is the best format: it is as accurate as FP64 at every budget we tested and faster than a
-floating-point CAS loop when the hot nodes are heavily contended, most of all under SMT. When
-there is little contention it costs a few percent. A per-node lock is the
-slowest choice. FP32 begins to change decisions at $10^7$ iterations, and BF16 cannot hold a
-running sum at all. These differences are secondary to the granularity of the work. With one
-rollout per leaf no shared-tree format beats the sequential search, and root parallelization
-should be used. With expensive iterations a shared fixed-point tree gives the best decisions
-in short time limits. Future work includes closed-loop trees, multi-socket machines and
-measurements with hardware counters.
+ISMCTS. On heads-up limit Hold'em, 64-bit fixed point with \texttt{fetch\_add} is the best
+format. It is as accurate as FP64 at every budget we tested, faster than a floating-point CAS
+loop under heavy contention (most of all under SMT), and a few percent slower without
+contention. A per-node lock is the slowest choice, FP32 changes decisions at $10^7$
+iterations, and BF16 cannot hold a running sum. Exact integer sums also let a thread buffer
+its updates of the hottest nodes. This lifts a shared tree to
+\V{xsp:m1:b1e6:p8:PACK64_D4B64}$\times$ the sequential speed with one rollout per leaf, but
+the delay costs as much decision quality as the extra iterations gain in equal time. The
+granularity of the work matters more than the format. With cheap iterations, root
+parallelization should be used. With expensive ones, a shared fixed-point tree gives the best
+decisions under short time limits. Future work includes publish intervals that adapt to the
+budget, virtual losses that stay visible on buffered levels, closed-loop trees, multi-socket
+machines and hardware counters.

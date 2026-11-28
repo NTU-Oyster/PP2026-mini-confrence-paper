@@ -46,8 +46,18 @@ goal~\cite{zinkevich2007cfr,bowling2015solved,brown2018libratus,brown2019pluribu
   running sums become large enough to swamp single rewards. BF16 is unusable at every budget.
 \item We fit a two-parameter contention model on 1--4 threads and test its prediction at 8
   and 16 threads (\S\ref{sec:rq4}).
+\item We turn exactness into an optimization (\S\ref{sec:pack}, \S\ref{sec:rq5}). Because
+  poker rewards are whole chips, the visit count and the reward sum fit exactly into one
+  64-bit word (\Fpack), and per-thread updates of the hottest levels can be merged before
+  they are published without changing the final sums. No MCTS engine or paper we found
+  does either. Write combining is the only shared-tree design in our study that beats
+  the sequential search with one rollout per leaf
+  (\V{xratio:m1:b1e6:p8:F64_CAS/PACK64_D4B64}$\times$ faster than \Fcas on 8 threads). It
+  also costs decision quality per iteration, which cancels its gain in equal wall time.
 \end{itemize}
 The measurements also give a negative result that frames the others. On this workload, tree
 parallelization with one rollout per leaf is slower than the sequential search at every thread
 count, while root parallelization scales almost linearly. The choice of format matters only
-when a shared tree is needed, and we identify the regime in which it is.
+when a shared tree is needed, and we identify the regime in which it is. Exact integer
+statistics then let a shared tree batch its hottest updates. This narrows the gap to root
+parallelization, but it does not close it.

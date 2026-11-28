@@ -8,5 +8,7 @@ Format & Reward sum & Update & Rounding per add & Node \\
 \Fthirtytwo & \texttt{float} & CAS loop & $2^{-24}$ relative & 24\,B \\
 \Fix & \texttt{int64}, $2^{20}$ & \texttt{fetch\_add} & $2^{-21}$ absolute & 32\,B \\
 \Fbf & \texttt{uint16} (bf16) & 16-bit CAS & $2^{-8}$ relative & 24\,B \\
+\midrule
+\Fpack & visits${}+{}$sum, units of $u$ & one \texttt{fetch\_add} & exact & 24\,B \\
 \bottomrule
 \end{tabular}

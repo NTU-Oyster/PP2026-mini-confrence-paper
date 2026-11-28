@@ -8,7 +8,7 @@ from common import COLOR, MARK, NAME, SERIES, SUMMARY, save, style
 
 plt = style()
 rows = list(csv.DictReader(open(SUMMARY / "quality.csv")))
-fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.6), sharey=True)
+fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.35), sharey=True)
 for ax, p, title in zip(axes, ["1", "8"], ["1 thread", "8 threads"]):
     for s in SERIES:
         r = [x for x in rows if x["threads"] == p and x["series"] == s]
@@ -29,7 +29,7 @@ fig.legend(h, l, loc="outside upper center", ncol=4, frameon=False)
 save(fig, "fig5_agreement")
 
 pr = list(csv.DictReader(open(SUMMARY / "pareto.csv")))
-fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.6), sharex=True, sharey=True)
+fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.35), sharex=True, sharey=True)
 T = "0.01"
 for ax, m in zip(axes, ["1", "8", "64"]):
     for s in SERIES:

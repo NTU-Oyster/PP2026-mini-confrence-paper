@@ -189,8 +189,9 @@ def confusion(ref):
     write_csv("confusion.csv", out)
 
 
-def pareto(ref, pattern="quality/t*.csv", name="pareto.csv"):
+def pareto(ref, pattern="quality/t*.csv", name="pareto.csv", fix_pair=False):
     rng = np.random.default_rng(2)
+    rng_fix = np.random.default_rng(3)
     groups = collections.defaultdict(list)
     for r in load(pattern):
         groups[r["seconds_limit"], r["playouts"]].append(r)
@@ -207,9 +208,17 @@ def pareto(ref, pattern="quality/t*.csv", name="pareto.csv"):
             # Paired against root parallelization on the same states.
             d, dlo, dhi = boot_ci([np.mean([x[0] for x in table[f][s]])
                                    - np.mean([x[0] for x in table["root"][s]]) for s in states], rng)
-            out.append(dict(seconds=t, playouts=m, series=f, states=len(states), agreement=a,
-                            agree_lo=lo, agree_hi=hi, value_mae=e, rollouts_per_s_med=rps,
-                            minus_root=d, minus_root_lo=dlo, minus_root_hi=dhi))
+            row = dict(seconds=t, playouts=m, series=f, states=len(states), agreement=a,
+                       agree_lo=lo, agree_hi=hi, value_mae=e, rollouts_per_s_med=rps,
+                       minus_root=d, minus_root_lo=dlo, minus_root_hi=dhi)
+            if fix_pair:
+                # Paired against FIX64 (extension runs); a separate generator keeps the
+                # intervals against root unchanged.
+                d, dlo, dhi = boot_ci([np.mean([x[0] for x in table[f][s]])
+                                       - np.mean([x[0] for x in table["FIX64"][s]])
+                                       for s in states], rng_fix)
+                row.update(minus_fix=d, minus_fix_lo=dlo, minus_fix_hi=dhi)
+            out.append(row)
     write_csv(name, out)
 
 
@@ -236,7 +245,7 @@ def ext(ref):
                                          if r["format"] in ("F64_CAS", "FIX64")]
     quality(ref, p1 + load("ext/quality/p8_*.csv"), "ext_quality.csv")
     quality(ref, load("ext/sweep/q_*.csv"), "ext_sweep_quality.csv")
-    pareto(ref, "ext/quality/t*.csv", "ext_pareto.csv")
+    pareto(ref, "ext/quality/t*.csv", "ext_pareto.csv", fix_pair=True)
 
 
 if __name__ == "__main__":

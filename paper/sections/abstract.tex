@@ -1,27 +1,24 @@
 In tree-parallel Monte Carlo tree search, all threads update the statistics of the same
-nodes. Because x86 has no atomic floating-point add, a floating-point reward sum must be
-updated with a lock or a compare-and-swap (CAS) loop, whereas a fixed-point integer sum can
-use a single \texttt{fetch\_add}. The numeric format of the node statistics therefore decides
-both how a thread synchronizes and how much rounding error the search accumulates. We study
-this choice in single-observer information-set MCTS (ISMCTS) for heads-up limit Texas
-Hold'em. We compare five formats of the shared reward sum (64-bit floating point with a lock
-or a CAS loop, 32-bit and bfloat16 floating point with CAS loops, and 64-bit fixed point with
-\texttt{fetch\_add}) against root parallelization and perfect-information Monte Carlo (PIMC).
-To vary contention, we change the number of rollouts per expanded leaf. On 8 cores of a Xeon
-8352V with 1000 decision states, the betting tree has at most 16\,584 nodes, so every thread
-updates the same few hot nodes. With one rollout per leaf, every tree-parallel variant on 8
-threads is slower than the sequential search (at most \V{sp:m1:b1e6:p8:FIX64}$\times$); with
-64 rollouts per leaf it reaches \V{sp:m64:b1e6:p8:F64_LOCK}--\V{sp:m64:b1e6:p8:BF16_CAS}$\times$,
-against \V{sp:m64:b1e6:p8:root}$\times$ for root parallelization. The format still matters
-for synchronization cost: the lock is \V{ratio:m1:b1e6:p8:F64_LOCK/F64_CAS}$\times$ slower than
-the 64-bit CAS loop, and fixed point is \V{ratio:m1:b1e6:p8:F64_CAS/FIX64}$\times$ faster than
-it on 8 threads and \V{ratio:m1:b1e6:p16:F64_CAS/FIX64}$\times$ faster on 16 SMT threads. For
-decision quality, fixed point is indistinguishable from 64-bit floating point at every budget
-from $10^4$ to $10^7$ iterations. 32-bit floating point loses
-\V{agdn:p1:b1e7:F32_CAS}\,percentage points of agreement with the reference action at $10^7$
-iterations, and bfloat16 loses \V{agdn:p1:b1e4:BF16_CAS} to \V{agdn:p1:b1e7:BF16_CAS} points as the budget grows. Fixed point is thus the only
-format that is both lock-free with native atomics and as accurate as 64-bit floating point.
-On this small game tree root parallelization has the higher throughput in every
-configuration. A shared tree gives better decisions in equal wall time only with 64 rollouts
-per leaf and time limits of 1--10\,ms (fixed point: +\V{pdr:t10ms:m64:FIX64} points at
-10\,ms).
+nodes. x86 has no atomic floating-point add, so a floating-point reward sum needs a lock or a
+compare-and-swap (CAS) loop, while a fixed-point sum can use one \texttt{fetch\_add}. The
+numeric format of the node statistics thus decides both how threads synchronize and how much
+rounding error the search accumulates. We study this choice in information-set MCTS for
+heads-up limit Texas Hold'em. We compare five formats (64-bit floating point with a lock or
+a CAS loop, 32-bit and bfloat16 floating point, and 64-bit fixed point) with root
+parallelization and perfect-information Monte Carlo, on 8 cores of a Xeon 8352V and 1000
+decision states. The betting tree is tiny and hot. With one rollout per leaf, every
+tree-parallel format on 8 threads is slower than the sequential search (at most
+\V{sp:m1:b1e6:p8:FIX64}$\times$). With 64 rollouts per leaf the formats reach
+\V{sp:m64:b1e6:p8:F64_LOCK}--\V{sp:m64:b1e6:p8:BF16_CAS}$\times$, against
+\V{sp:m64:b1e6:p8:root}$\times$ for root parallelization. Fixed point is
+\V{ratio:m1:b1e6:p8:F64_CAS/FIX64}$\times$ faster than the CAS loop on 8 threads and
+\V{ratio:m1:b1e6:p16:F64_CAS/FIX64}$\times$ on 16 SMT threads, and its decisions are
+indistinguishable from 64-bit floating point from $10^4$ to $10^7$ iterations. FP32 loses
+\V{agdn:p1:b1e7:F32_CAS} points of agreement at $10^7$ iterations, and bfloat16 loses
+\V{agdn:p1:b1e4:BF16_CAS}--\V{agdn:p1:b1e7:BF16_CAS}. Because poker rewards are whole chips,
+the integer sums are exact. We exploit this with two designs: a single 64-bit word that holds
+both the visit count and the sum, and per-thread write combining on the hottest levels, which
+leaves the final sums unchanged. Combining gives the only shared tree in our study that beats the
+sequential search with one rollout per leaf (\V{xsp:m1:b1e6:p8:PACK64_D4B64}$\times$,
+\V{xratio:m1:b1e6:p8:F64_CAS/PACK64_D4B64}$\times$ faster than the CAS loop). Delayed updates
+cost decision quality per iteration, however, and in equal wall time this cancels the gain.

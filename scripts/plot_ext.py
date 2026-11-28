@@ -19,7 +19,7 @@ def pick(rows, m, s):
             if x["playouts"] == m and x["series"] == s and x["budget"] == BUDGET}
 
 
-fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.5), sharey=True)
+fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.2), sharey=True)
 for ax, m in zip(axes, MS):
     ax.set_xscale("log", base=2)
     ax.set_xticks(PS, PS)
@@ -65,7 +65,7 @@ def sp(m, p, s):
     return float(r[0]["speedup_med"]) if r else None
 
 
-fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.4))
+fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.1))
 STY = {("1", 8): ("#2a78d6", "o", "-"), ("1", 16): ("#2a78d6", "o", "--"),
        ("64", 8): ("#c42b5a", "s", "-"), ("64", 16): ("#c42b5a", "s", "--")}
 for (m, p), (c, mk, ls) in STY.items():
@@ -97,7 +97,7 @@ axes[2].set_yticks(range(len(ys)), ["D=0" if s == "PACK64" else
                                     s.replace("PACK64_", "").replace("D", "D=").replace("B", ",B=")
                                     for s in ys])
 axes[2].invert_yaxis()
-axes[2].set_xlabel("Agreement minus F64-CAS (points)")
+axes[2].set_xlabel("Agreement $-$ F64-CAS (pts)")
 axes[2].grid(axis="y", visible=False)
 h, l = axes[0].get_legend_handles_labels()
 fig.legend(h, l, loc="outside upper center", ncol=4, frameon=False)

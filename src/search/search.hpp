@@ -84,6 +84,11 @@ RootStats tree_search(Tree<G, P>& tree, const G& s, int me, Budget budget, int p
     for (auto& c : counters) r.counters += c;
     for (auto n : done) r.iterations += n;
     r.wall_s = t1 - t0;
+    // Under a deadline the iteration count is known only afterwards: check it again.
+    if (!tree.pack_capacity_ok(r.iterations + static_cast<uint64_t>(p))) {
+        std::fprintf(stderr, "search exceeded the PACK64 low-field capacity\n");
+        std::abort();
+    }
     return r;
 }
 
