@@ -183,3 +183,51 @@ ThreadSanitizer (with \texttt{std::thread} in place of OpenMP, which it cannot
 instrument) reports no race in the parallel searches. A deliberately racy negative control
 triggers it. ISMCTS beats a random player in Leduc Hold'em. On river states, the
 mean reward of call and fold matches exact enumeration over all opponent hands.
+
+\subsection{Turning exactness into fewer atomics}
+\label{sec:pack}
+All formats above keep the visit count and the reward sum in separate words, so every node on
+the path receives three read-modify-writes per iteration: the visit count and the virtual loss
+on the way down, the correction on the way back. Production engines are organized the same
+way. Leela Zero keeps visits and value in separate atomics and updates the \texttt{double}
+value with a CAS loop~\cite{leelazero} (our \Fcas); KataGo keeps separate atomic fields and
+guards their updates with a per-node spinlock~\cite{katago} (our \Flock). We exploit a
+property that no floating-point format offers. In both games the payoff is a whole number of
+chips divided by a constant (the largest pot, 96 half small bets), so with $m$ rollouts per
+leaf every reward is an integer multiple of $u=1/(96m)$ and so is every sum of rewards.
+
+\paragraph{\Fpack: one word per node.}
+Let $\beta=96m$ be the virtual loss in units of $u$. A node stores one 64-bit word
+\[W = n\cdot2^{38} + \textstyle\sum_{i}\,(x_i+\beta),\]
+where $n$ is the visit count and $x_i$ are the integer terms added so far. A descent adds
+$2^{38}+(v+\beta)$ with one \texttt{fetch\_add}, where $v=\pm\beta$ is the virtual loss in
+units; the return adds $x-v$, where $x$ is the reward in units, again with one
+\texttt{fetch\_add}. A visit in flight therefore contributes $v+\beta\in\{0,2\beta\}$ to the
+low field and a finished visit contributes $x+\beta\in[\beta/2,3\beta/2]$. Both are
+non-negative, so a negative correction never borrows from the visit field. Each visit adds at
+most $2\beta$, so the 38-bit low field cannot overflow before
+$2^{38}/(2\beta)\approx2.2\cdot10^{7}$ visits when $m=64$. This is above our largest budget,
+and the driver checks the bound before every search. A reader obtains
+$n=\lfloor W/2^{38}\rfloor$ and $S=u\,(W\bmod 2^{38}-\beta n)$ from a single load, so UCB
+never sees a visit count whose reward has not arrived yet. Compared with \Fix, \Fpack needs
+two atomics per node per iteration instead of three and shrinks the node from 32 to 24 bytes.
+The sum is exact, so it does not depend on the order in which threads add their terms. The
+rollout code is the same as for the other formats; the reward is converted to units only at
+the end, with \texttt{llrint}, which is exact here.
+
+\paragraph{Write combining on the hot levels.}
+\Fpack still sends every update of a root child to one shared cache line. Because the sum is
+an exact integer, updates can be delayed and merged without changing their total. In
+\Fc{$D$}{$B$} each thread keeps the deltas for the nodes in the top $D$ levels of the
+tree in a private buffer of at most 64 entries. It publishes each pending delta with one
+\texttt{fetch\_add} after every $B$ of its own iterations and at the end of the search.
+During selection the thread adds its own pending deltas to the shared word, so it sees its
+own history at once; other threads see it up to $B$ iterations late, and a virtual loss on a
+buffered level is visible only to its owner. Integer addition is associative, so the
+statistics left in the tree after the search are exactly those of immediate publication.
+With one thread the search is bit-identical to \Fpack, and our tests check this. With a
+floating-point sum, every change in grouping would also change the rounding. The scheme is
+the per-thread batching of scalable statistics counters~\cite{dice2013counters} and of
+combining~\cite{hendler2010flat}, applied to the hot part of a search tree. $D$ and $B$
+interpolate between tree parallelization ($D=0$, which is \Fpack) and root parallelization
+of the top $D$ levels as $B$ grows, while deeper levels stay shared.

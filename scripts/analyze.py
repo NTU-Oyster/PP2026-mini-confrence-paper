@@ -4,11 +4,11 @@ import collections
 
 import numpy as np
 
-from common import SERIES, boot_ci, load, median_iqr, series_of, write_csv
+from common import ORDER, SERIES, boot_ci, load, median_iqr, series_of, write_csv
 
 
-def scaling():
-    rows = load("scaling/*.csv")
+def scaling(pattern="scaling/*.csv", prefix=""):
+    rows = load(pattern)
     serial = {}
     for r in rows:
         if r["scheme"] == "serial":
@@ -27,7 +27,9 @@ def scaling():
             continue
         t = np.array([float(r["wall_time_s"]) for r in g])
         sp = [serial[m, b, r["state_id"], r["seed"]] / float(r["wall_time_s"]) for r in g]
-        self_sp = [own1[m, b, s, r["state_id"], r["seed"]] / float(r["wall_time_s"]) for r in g]
+        # The sweep has no one-thread runs; its self-speedup is left undefined.
+        self_sp = [own1.get((m, b, s, r["state_id"], r["seed"]), np.nan) / float(r["wall_time_s"])
+                   for r in g]
         up = sum(int(r["updates"]) for r in g)
         med, lo, hi = median_iqr(sp)
         smed, slo, shi = median_iqr(self_sp)
@@ -51,14 +53,17 @@ def scaling():
                 float(r["wall_time_s"]) * 1e9
                 / (int(r["updates"]) / (1 if s in ("root", "pimc") else 2)) for r in g]),
             nodes_med=np.median([int(r["node_count"]) for r in g]),
+            # Shared read-modify-writes on node statistics (extension runs only).
+            atomics_per_iteration=(sum(int(r["atomics"]) for r in g)
+                                   / sum(int(r["budget"]) for r in g)) if "atomics" in g[0] else "",
             bytes_per_node=g[0]["bytes_per_node"]))
-    write_csv("scaling.csv", out)
+    write_csv(prefix + "scaling.csv", out)
     # The serial baseline itself, in absolute terms.
     ser = collections.defaultdict(list)
     for r in rows:
         if r["scheme"] == "serial":
             ser[r["playouts"], r["budget"]].append(float(r["rollouts_per_s"]))
-    write_csv("serial.csv", [dict(playouts=m, budget=b, runs=len(v),
+    write_csv(prefix + "serial.csv", [dict(playouts=m, budget=b, runs=len(v),
                                   rollouts_per_s_med=np.median(v))
                              for (m, b), v in sorted(ser.items())])
     # Per street, to show how the tree size changes contention.
@@ -68,22 +73,24 @@ def scaling():
             st[r["playouts"], r["budget"], r["format"], r["street"]].append(
                 serial[r["playouts"], r["budget"], r["state_id"], r["seed"]]
                 / float(r["wall_time_s"]))
-    write_csv("scaling_by_street.csv",
+    write_csv(prefix + "scaling_by_street.csv",
               [dict(playouts=k[0], budget=k[1], series=k[2], street=k[3], runs=len(v),
                     speedup_med=np.median(v)) for k, v in sorted(st.items())])
 
 
-def paired():
+PAIRS = [("F64_CAS", "FIX64"), ("F64_LOCK", "FIX64"), ("F64_LOCK", "F64_CAS"),
+         ("F64_CAS", "F32_CAS"), ("F64_CAS", "BF16_CAS"), ("F64_CAS", "root")]
+
+
+def paired(pattern="scaling/*.csv", pairs=PAIRS, name="paired.csv"):
     """Time ratio of two series on the same (state, seed, m, budget, p): ratio > 1 means the
     second series is faster. Median ratio, with a 95% bootstrap interval resampling states."""
     rng = np.random.default_rng(3)
     t = {}
-    for r in load("scaling/*.csv"):
+    for r in load(pattern):
         t[r["playouts"], r["budget"], int(r["threads"]), series_of(r), r["state_id"], r["seed"]] = (
             float(r["wall_time_s"]))
     out = []
-    pairs = [("F64_CAS", "FIX64"), ("F64_LOCK", "FIX64"), ("F64_LOCK", "F64_CAS"),
-             ("F64_CAS", "F32_CAS"), ("F64_CAS", "BF16_CAS"), ("F64_CAS", "root")]
     keys = sorted({k[:3] for k in t})
     for m, b, p in keys:
         for a, c in pairs:
@@ -100,7 +107,7 @@ def paired():
             out.append(dict(playouts=m, budget=b, threads=p, slower=a, faster=c, states=len(st),
                             ratio=float(np.exp(st.mean())), ratio_lo=float(np.exp(lo)),
                             ratio_hi=float(np.exp(hi))))
-    write_csv("paired.csv", out)
+    write_csv(name, out)
 
 
 def reference():
@@ -139,19 +146,21 @@ def per_state_table(rows, ref):
     return acc
 
 
-def quality(ref):
+def quality(ref, rows=None, name="quality.csv"):
     rng = np.random.default_rng(1)
     groups = collections.defaultdict(list)
-    for r in load("quality/p1_*.csv") + load("quality/p8_*.csv"):
+    if rows is None:
+        rows = load("quality/p1_*.csv") + load("quality/p8_*.csv")
+    for r in rows:
         groups[r["threads"], r["budget"]].append(r)
     out = []
     for (p, b), rows in sorted(groups.items(), key=lambda kv: (int(kv[0][0]), int(kv[0][1]))):
         table = per_state_table(rows, ref)
         base = {s: np.mean([x[0] for x in v]) for s, v in table["F64_CAS"].items()}
-        for f in SERIES:
+        for f in ORDER:
             if f not in table:
                 continue
-            states = sorted(table[f])
+            states = sorted(set(table[f]) & set(base))
             agree = [np.mean([x[0] for x in table[f][s]]) for s in states]
             err = [np.mean([x[1] for x in table[f][s]]) for s in states]
             a, lo, hi = boot_ci(agree, rng)
@@ -161,7 +170,7 @@ def quality(ref):
                             seeds=len(table[f][states[0]]), agreement=a, agree_lo=lo, agree_hi=hi,
                             value_mae=e, value_lo=elo, value_hi=ehi,
                             agree_minus_f64=d, diff_lo=dlo, diff_hi=dhi))
-    write_csv("quality.csv", out)
+    write_csv(name, out)
 
 
 def confusion(ref):
@@ -180,15 +189,15 @@ def confusion(ref):
     write_csv("confusion.csv", out)
 
 
-def pareto(ref):
+def pareto(ref, pattern="quality/t*.csv", name="pareto.csv"):
     rng = np.random.default_rng(2)
     groups = collections.defaultdict(list)
-    for r in load("quality/t*.csv"):
+    for r in load(pattern):
         groups[r["seconds_limit"], r["playouts"]].append(r)
     out = []
     for (t, m), rows in sorted(groups.items()):
         table = per_state_table(rows, ref)
-        for f in SERIES:
+        for f in ORDER:
             if f not in table:
                 continue
             states = sorted(table[f])
@@ -201,12 +210,33 @@ def pareto(ref):
             out.append(dict(seconds=t, playouts=m, series=f, states=len(states), agreement=a,
                             agree_lo=lo, agree_hi=hi, value_mae=e, rollouts_per_s_med=rps,
                             minus_root=d, minus_root_lo=dlo, minus_root_hi=dhi))
-    write_csv("pareto.csv", out)
+    write_csv(name, out)
 
 
 def match():
     rows = load("match/*.csv")
     write_csv("match.csv", rows)
+
+
+def ext(ref):
+    """Extension: PACK64 and write combining (results/raw/ext)."""
+    import glob
+    from common import RAW
+    if not glob.glob(str(RAW / "ext/scaling/*.csv")):
+        return
+    scaling("ext/scaling/*.csv", "ext_")
+    paired("ext/scaling/*.csv", [
+        ("F64_CAS", "FIX64"), ("FIX64", "PACK64"), ("F64_CAS", "PACK64"),
+        ("PACK64", "PACK64_D2B16"), ("PACK64", "PACK64_D4B64"), ("F64_CAS", "PACK64_D2B16"),
+        ("F64_CAS", "PACK64_D4B64"), ("FIX64", "PACK64_D4B64")], "ext_paired.csv")
+    scaling("ext/sweep/m*.csv", "ext_sweep_")
+    # One thread: decisions are deterministic, so PACK64 is paired with the F64_CAS runs
+    # of the main study (same states and seeds).
+    p1 = load("ext/quality/p1_*.csv") + [r for r in load("quality/p1_*.csv")
+                                         if r["format"] in ("F64_CAS", "FIX64")]
+    quality(ref, p1 + load("ext/quality/p8_*.csv"), "ext_quality.csv")
+    quality(ref, load("ext/sweep/q_*.csv"), "ext_sweep_quality.csv")
+    pareto(ref, "ext/quality/t*.csv", "ext_pareto.csv")
 
 
 if __name__ == "__main__":
@@ -217,3 +247,4 @@ if __name__ == "__main__":
     confusion(ref)
     pareto(ref)
     match()
+    ext(ref)

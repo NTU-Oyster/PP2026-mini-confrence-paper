@@ -15,8 +15,16 @@ SERIES = ["F64_LOCK", "F64_CAS", "F32_CAS", "FIX64", "BF16_CAS", "root", "pimc"]
 COLOR = dict(zip(SERIES, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300",
                           "#6250d6"]))
 MARK = dict(zip(SERIES, ["o", "s", "^", "D", "v", "P", "X"]))
+# Extension formats (fused word, write combining) and the D/B sweep.
+EXT = ["PACK64", "PACK64_D2B16", "PACK64_D4B64"]
+SWEEP = ["PACK64_D1B64", "PACK64_D2B64", "PACK64_D3B64", "PACK64_D6B64", "PACK64_D32B64",
+         "PACK64_D4B1", "PACK64_D4B4", "PACK64_D4B16", "PACK64_D4B256"]
+ORDER = SERIES + EXT + SWEEP
+COLOR.update(zip(EXT, ["#7a4f2a", "#00a3c4", "#c42b5a"]))
+MARK.update(zip(EXT, ["h", "<", ">"]))
 NAME = {"F64_LOCK": "F64-lock", "F64_CAS": "F64-CAS", "F32_CAS": "F32-CAS", "FIX64": "FIX64",
-        "BF16_CAS": "BF16-CAS", "root": "Root-parallel", "pimc": "PIMC"}
+        "BF16_CAS": "BF16-CAS", "root": "Root-parallel", "pimc": "PIMC",
+        "PACK64": "PACK64", "PACK64_D2B16": "PACK64+C(2,16)", "PACK64_D4B64": "PACK64+C(4,64)"}
 
 
 def load(pattern):

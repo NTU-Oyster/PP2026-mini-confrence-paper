@@ -44,11 +44,27 @@ the unit roundoff $u$~\cite{higham2002accuracy}. Once a running sum is large, ev
 is rounded to the spacing of the sum, not of the term. BF16, with an 8-bit significand,
 is used for neural network training, typically with wider accumulators~\cite{kalamkar2019bf16}.
 
+\paragraph{Contended counters and exact sums.}
+On a contended line the throughput of any atomic is bounded by the transfer of the line
+between cores~\cite{david2013everything,schweizer2015atomics}. Scalable statistics
+counters~\cite{dice2013counters} and flat combining~\cite{hendler2010flat} reduce the number
+of updates that reach the shared word by batching them per thread or per combiner. Integer
+and fixed-point accumulation is used to make parallel sums reproducible: integer addition is
+associative, so the result does not depend on the order of the
+updates~\cite{demmel2015reproducible,collange2015reproducibility}. GPU molecular dynamics
+accumulates forces in fixed point with atomics for the same reason~\cite{legrand2013spfp}.
+Root and tree parallelization have also been compared under time limits~\cite{steinmetz2021moretrees},
+and WU-UCT~\cite{liu2020wuuct} corrects the statistics for in-flight simulations held by a
+central master instead of using virtual loss.
+
 \paragraph{Difference from prior work.}
 Prior parallel MCTS work treats the node statistics as given and varies the synchronization
 around them. Lock-free schemes either accept lost updates~\cite{enzenberger2010lockfree} or
 use atomics on a fixed type~\cite{mirsoleimani2018lockfree}. We make the numeric format the
-independent variable, because on x86 it decides which atomic protocol is available. We
+independent variable, because on x86 it decides which atomic protocol is available. We then
+use the exactness of an integer format to fuse the two statistics of a node into one word
+and to batch the updates of the hottest nodes. We found no MCTS work or engine that does
+either; the engines we examined keep separate fields~\cite{leelazero,katago}. We
 measure its effect on synchronization cost and on decision quality in the same experiments,
 and we separate the precision effect from search noise with an explicit FP64 noise floor.
 Sephton et al.~\cite{sephton2014parallel} already parallelized ISMCTS. We do not claim the

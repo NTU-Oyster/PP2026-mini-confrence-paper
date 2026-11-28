@@ -73,6 +73,7 @@ SWEEP = ("PACK64_D1B64,PACK64_D2B64,PACK64_D3B64,PACK64_D4B64,PACK64_D6B64,PACK6
 def ext():
     # Scaling: same design as scaling(), with F64_CAS and FIX64 rerun alongside so that
     # every comparison is paired within the same shard.
+    yield 900, "results/raw/ext/tsan.txt", "scripts/tsan_check.sh"
     est = {1: 200, 8: 250, 64: 500}
     tree = ",".join(f"tree:{f}" for f in ("F64_CAS,FIX64," + PACK).split(","))
     for rep in range(5):
