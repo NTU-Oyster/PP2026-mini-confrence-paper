@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <type_traits>
 
 #include "util/counters.hpp"
 
@@ -154,5 +155,29 @@ struct Bf16Cas {
         }
     };
 };
+
+// Visit count and reward sum fused into one 64-bit word, so that one native
+// fetch_add updates both and one load reads a consistent pair:
+//   word = visits << kShift  +  sum over visits of (units(reward) + bias).
+// Rewards of the games used here are integer chips / constant, so with
+// units = reward * scale (scale = max pot * rollouts per leaf) every reward is
+// an integer and the sum is exact and independent of the order of the adds.
+// The bias (the virtual loss in units, >= the largest reward) keeps each term
+// non-negative, so the low field never borrows from the visit field; the
+// low field holds at most 2 * bias per visit (see Tree::check_pack_capacity).
+struct Pack64 {
+    static constexpr const char* kName = "PACK64";
+    static constexpr bool kFused = true;
+    static constexpr int kShift = 38;
+    static constexpr uint64_t kOne = uint64_t{1} << kShift;
+    static constexpr uint64_t kLowMask = kOne - 1;
+    template <class T> using Counter = std::atomic<T>;
+    using Aux = NoAux;
+};
+
+template <class P, class = void>
+struct is_fused : std::false_type {};
+template <class P>
+struct is_fused<P, std::void_t<decltype(P::kFused)>> : std::bool_constant<P::kFused> {};
 
 }  // namespace pm

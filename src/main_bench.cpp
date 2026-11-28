@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
     if (!out) return std::perror("out"), 1;
     std::fprintf(out, "scheme,format,threads,budget,state_id,seed,wall_time_s,rollouts_per_s,"
                       "cas_retries,lock_waits,node_count,bytes_per_node,updates,lost_expansions,"
-                      "playouts,street\n");
+                      "playouts,street,atomics\n");
 
     const int pmax = *std::max_element(threads.begin(), threads.end());
     Runner runner(cfg, pmax);
@@ -58,14 +58,14 @@ int main(int argc, char** argv) {
                         if (scheme == "serial" && p != threads[0]) continue;
                         const auto budget = static_cast<uint64_t>(std::stod(b));
                         const auto r = runner.run(scheme, format, d.state, budget, p, seed);
-                        std::fprintf(out, "%s,%s,%d,%lu,%d,%lu,%.9f,%.1f,%lu,%lu,%lu,%zu,%lu,%lu,%d,%d\n",
+                        std::fprintf(out, "%s,%s,%d,%lu,%d,%lu,%.9f,%.1f,%lu,%lu,%lu,%zu,%lu,%lu,%d,%d,%lu\n",
                                      scheme.c_str(), format.c_str(), scheme == "serial" ? 1 : p,
                                      budget, d.id, seed, r.wall_s, 
                                      static_cast<double>(budget) * cfg.playouts / r.wall_s,
                                      r.counters.cas_retries, r.counters.lock_waits,
                                      r.counters.nodes, r.bytes_per_node, r.counters.updates,
                                      r.counters.lost_expansions, cfg.playouts,
-                                     int(d.state.street));
+                                     int(d.state.street), r.counters.atomics);
                     }
                 }
             std::fflush(out);

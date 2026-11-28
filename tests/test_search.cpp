@@ -194,6 +194,61 @@ static void test_parallel() {
     }
 }
 
+// PACK64: fused visit/reward word, with and without write combining.
+static RootStats pack_run(const Hulh& s, uint64_t n, int p, uint64_t seed, int depth,
+                          unsigned every, int playouts = 1) {
+    SearchConfig cfg;
+    cfg.playouts = playouts;
+    Tree<Hulh, Pack64> t{cfg};
+    t.set_combine(depth, every);
+    return tree_search<Hulh, Pack64>(t, s, s.player(), n, p, seed);
+}
+static void test_pack() {
+    std::printf("sizeof(Node): PACK64 %zu\n", sizeof(Node<Pack64>));
+    CHECK(sizeof(Node<Pack64>) == 24 || PM_NODE_ALIGN > 8);
+    for (int street = 0; street < 4; ++street)
+        for (uint64_t seed = 1; seed <= 3; ++seed) {
+            const Hulh s = some_state(seed, street);
+            const auto a = pack_run(s, 20000, 1, seed, 0, 1);
+            // One thread sees its own pending deltas, so combining changes nothing.
+            same(a, pack_run(s, 20000, 1, seed, 1, 16));
+            same(a, pack_run(s, 20000, 1, seed, 3, 64));
+            uint64_t n = 0;
+            for (int k = 0; k < kActions; ++k) {
+                n += a.visits[k];
+                // Exact: every root sum is a whole number of chips.
+                const double chips = a.sum[k] * Hulh::kMaxPot;
+                CHECK(chips == std::nearbyint(chips));
+                CHECK(std::fabs(a.mean(k)) <= 0.5);
+            }
+            CHECK(n == 20000);
+            const auto m8 = pack_run(s, 5000, 1, seed, 0, 1, 8);
+            for (int k = 0; k < kActions; ++k) {
+                const double u = m8.sum[k] * Hulh::kMaxPot * 8;
+                CHECK(u == std::nearbyint(u));
+            }
+        }
+    // Accounting survives any interleaving; combining publishes everything at the end.
+    for (int p : {2, 4, 8})
+        for (int d : {0, 1, 2}) {
+            const Hulh s = some_state(3, 0);
+            const uint64_t n = 40001;
+            const auto r = pack_run(s, n, p, 9, d, 16);
+            uint64_t v = 0;
+            for (auto x : r.visits) v += x;
+            CHECK(v == n);
+            for (int a = 0; a < kActions; ++a) {
+                CHECK(std::fabs(r.mean(a)) <= 0.5);
+                const double chips = r.sum[a] * Hulh::kMaxPot;
+                CHECK(chips == std::nearbyint(chips));
+            }
+        }
+    // Close to F64 at a low budget (free-running, informational, like FIX64 above).
+    report_gap("PACK64", [&](const Hulh& s, uint64_t k) {
+        return std::make_pair(tree_run<F64Cas>(s, 10000, 1, k), tree_run<Pack64>(s, 10000, 1, k));
+    });
+}
+
 // Item 3: ISMCTS clearly beats a random player at Leduc.
 static void test_leduc_strength() {
     const auto mk = [] { return ismcts_agent<Leduc>(2000, SearchConfig{}); };
@@ -251,6 +306,7 @@ int main() {
     test_serial_equivalence();
     test_formats();
     test_parallel();
+    test_pack();
     test_leduc_strength();
     TEST_MAIN_END();
 }

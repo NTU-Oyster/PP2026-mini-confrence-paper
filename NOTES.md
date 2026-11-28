@@ -138,3 +138,20 @@
   校對時修正一處錯誤敘述：FIX64 並非「永不比 F64_CAS 慢」，單執行緒時慢約 5%（比值 0.95），
   m = 64、2–4 執行緒時慢 1–2%；只有爭用重時（m ≤ 8 的 8 執行緒、或 SMT）才較快。
   模板是 PPoPP 2027，為了課程要求的行號加了 `review` 選項；沒有 appendix（仍待使用者確認是否允許）。
+- 2026-11-28 擴充（使用者要求往平行程式優化方向加強 novelty、正文擴到 10 頁）：
+  - 文獻調查（5 個子代理 + 自行讀原始碼）：沒找到把 visit 與 value 打包成單一 word 的 MCTS 研究或引擎。
+    Leela Zero（commit 3ee6d20）`m_visits` 與 `m_blackevals` 分開，`atomic_add` 是 double CAS 迴圈 = 我們的 F64_CAS；
+    KataGo（commit 864d444）`NodeStatsAtomic` 分開欄位，寫入時用每節點 `statsLock` spinlock = 我們的 F64_LOCK。
+  - 痛點：熱節點（根的子節點）每次迭代都被所有執行緒寫，每節點每次迭代 3 次 RMW（visits、VL、修正）。
+  - 新格式 PACK64：收益 = 整數籌碼 / 96（每葉 m 次 rollout 時 / 96m），所以以 1/(96m) 為單位時是整數。
+    word = visits << 38 + Σ(units + bias)，bias = virtual loss 的單位值（96m），每項非負所以低位不會借位；
+    每次造訪最多加 2·bias，低位 38 bits 可容納 2^38/(192m) 次造訪（m = 64 時 2.2e7 > 10^7），`tree_search` 執行前檢查。
+    一次 `fetch_add` 同時更新兩者（每節點每次迭代 2 次 RMW），一次 load 讀到一致的配對，節點 24 B，總和精確且與順序無關。
+  - 寫入合併 PACK64_D<d>B<b>：上 d 層的更新累積在執行緒本地，每 b 次迭代發布一次；選擇時加上自己未發布的量。
+    整數加法可結合，所以最終統計量與立即發布完全相同（p = 1 時逐位元相同，已測），只有其他執行緒「看見」的時間延後。
+  - 混淆因素：第一版 PACK64 在 rollout 中直接累加整數籌碼，m = 64 時單執行緒快 46%，追查是 rollout 程式碼不同；
+    已改成與其他格式完全相同的 rollout，最後才 llrint 成整數，p = 1 差距降為約 4%。
+  - 探測（4 狀態 × 1 seed，僅供選參數，不進論文）：m = 64、p = 16 時 D3B64 12.4x（root 10.7x），
+    m = 1、p = 8 時 D4B64 3.35x（原本所有共享樹 < 1x）；p = 8、N = 10^5 一致率差異在 1–2 點內。
+  - 正式擴充實驗：`worklist.py ext`（155 片，results/raw/ext/），scaling 同時重跑 F64_CAS 與 FIX64 以便同批配對；
+    D/B 掃描；p = 1 與 p = 8 決策品質；等時間。主設定選 PACK64、PACK64_D2B16（保守）、PACK64_D4B64（積極）。

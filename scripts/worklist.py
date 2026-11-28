@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the shards of the experiments, one per line:  est_seconds <TAB> output <TAB> command.
 
-Usage: worklist.py {scaling|quality|match|all}. Shards are independent and resumable;
+Usage: worklist.py {scaling|quality|match|ext|all}. Shards are independent and resumable;
 scripts/run_queue.sh executes those whose output file does not exist yet.
 """
 import sys
@@ -64,8 +64,67 @@ def match():
             f"--pairs 5000 --threads 16 --seed 777")
 
 
-LISTS = {"scaling": scaling, "quality": quality, "match": match}
+# Extension (added after the main study): the fused PACK64 word and write combining.
+PACK = "PACK64,PACK64_D2B16,PACK64_D4B64"
+SWEEP = ("PACK64_D1B64,PACK64_D2B64,PACK64_D3B64,PACK64_D4B64,PACK64_D6B64,PACK64_D32B64,"
+         "PACK64_D4B1,PACK64_D4B4,PACK64_D4B16,PACK64_D4B256")
+
+
+def ext():
+    # Scaling: same design as scaling(), with F64_CAS and FIX64 rerun alongside so that
+    # every comparison is paired within the same shard.
+    est = {1: 200, 8: 250, 64: 500}
+    tree = ",".join(f"tree:{f}" for f in ("F64_CAS,FIX64," + PACK).split(","))
+    for rep in range(5):
+        for b in range(0, 100, 25):
+            for m in (1, 8, 64):
+                yield est[m], f"results/raw/ext/scaling/m{m}_rep{rep}_b{b}.csv", (
+                    f"./build/main_bench --count 100 --begin {b} --end {b + 25} --playouts {m} "
+                    f"--rep-begin {rep} --rep-end {rep + 1} --budgets 100000,1000000 "
+                    f"--threads 1,2,4,8,16 --schemes serial,{tree} {UCB}")
+        if rep == 0:
+            yield from ext_quality()
+    # Sensitivity to the combining depth D and interval B (8 and 16 threads).
+    sweep = ",".join(f"tree:{f}" for f in ("PACK64," + SWEEP).split(","))
+    for m in (1, 64):
+        for rep in range(2):
+            yield 600, f"results/raw/ext/sweep/m{m}_rep{rep}.csv", (
+                f"./build/main_bench --count 100 --begin 0 --end 50 --playouts {m} "
+                f"--rep-begin {rep} --rep-end {rep + 1} --budgets 1000000 --threads 8,16 "
+                f"--schemes serial,{sweep} {UCB}")
+    for b in range(0, 1000, 250):
+        yield 200, f"results/raw/ext/sweep/q_N100000_b{b}.csv", (
+            f"./build/main_quality --begin {b} --end {b + 250} --threads 8 "
+            f"--formats F64_CAS,PACK64,{SWEEP} --budgets 100000 --seed-begin 0 --seed-end 1 {UCB}")
+
+
+def ext_quality():
+    # p = 1: combining has no effect with one thread, so PACK64 alone.
+    for budget, est in ((10000, 20), (100000, 20), (1000000, 40), (10000000, 400)):
+        for b in range(0, 1000, 250):
+            yield est, f"results/raw/ext/quality/p1_N{budget}_b{b}.csv", (
+                f"./build/main_quality --begin {b} --end {b + 250} --workers 16 "
+                f"--formats PACK64 --budgets {budget} --seed-begin 0 --seed-end 3 {UCB}")
+    for budget, est in ((10000, 30), (100000, 80), (1000000, 300)):
+        for b in range(0, 1000, 100):
+            yield est, f"results/raw/ext/quality/p8_N{budget}_b{b}.csv", (
+                f"./build/main_quality --begin {b} --end {b + 100} --threads 8 "
+                f"--formats F64_CAS,{PACK} --budgets {budget} --seed-begin 0 --seed-end 3 {UCB}")
+    for b in range(0, 250, 50):
+        yield 450, f"results/raw/ext/quality/p8_N10000000_b{b}.csv", (
+            f"./build/main_quality --begin {b} --end {b + 50} --threads 8 "
+            f"--formats F64_CAS,{PACK} --budgets 10000000 --seed-begin 0 --seed-end 1 {UCB}")
+    for m in (1, 8, 64):
+        for t in (0.001, 0.01, 0.1):
+            for b in range(0, 1000, 250):
+                yield max(30, int(250 * 5 * t * 1.2)), f"results/raw/ext/quality/t{t}_m{m}_b{b}.csv", (
+                    f"./build/main_quality --begin {b} --end {b + 250} --threads 8 "
+                    f"--formats FIX64,{PACK},root --budgets 1 --seconds {t} --playouts {m} "
+                    f"--seed-begin 0 --seed-end 1 {UCB}")
+
+
+LISTS = {"scaling": scaling, "quality": quality, "match": match, "ext": ext}
 which = sys.argv[1] if len(sys.argv) > 1 else "all"
-for name in LISTS if which == "all" else [which]:
+for name in (("scaling", "quality", "match") if which == "all" else [which]):
     for est, out, cmd in LISTS[name]():
         print(est, out, cmd, sep="\t")

@@ -1,5 +1,6 @@
 // Runs any scheme/format by name on a HULH state, keeping the trees between calls.
 #pragma once
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -15,7 +16,7 @@ constexpr int kPimcWorlds = 64;  // a multiple of every thread count used (1..16
 class Runner {
 public:
     Runner(const SearchConfig& cfg, int max_threads)
-        : cfg_(cfg), serial_(cfg), lock_(cfg), f64_(cfg), f32_(cfg), fix_(cfg), bf16_(cfg) {
+        : cfg_(cfg), serial_(cfg), lock_(cfg), f64_(cfg), f32_(cfg), fix_(cfg), bf16_(cfg), pack_(cfg) {
         // Per-thread trees exist only when a scheme needs them.
         max_threads_ = max_threads;
     }
@@ -34,6 +35,15 @@ public:
             if (format == F32Cas::kName) return tree_search(f32_, s, me, budget, p, seed);
             if (format == Fix64::kName) return tree_search(fix_, s, me, budget, p, seed);
             if (format == Bf16Cas::kName) return tree_search(bf16_, s, me, budget, p, seed);
+            // PACK64 or PACK64_D<depth>B<every>: fused word, optional write combining.
+            if (format.rfind(Pack64::kName, 0) == 0) {
+                int d = 0;
+                unsigned b = 1;
+                if (format.size() > 6 && std::sscanf(format.c_str() + 6, "_D%dB%u", &d, &b) != 2)
+                    throw std::runtime_error("bad format " + format);
+                pack_.set_combine(d, b);
+                return tree_search(pack_, s, me, budget, p, seed);
+            }
         }
         throw std::runtime_error("unknown scheme/format " + scheme + "/" + format);
     }
@@ -51,6 +61,7 @@ private:
     Tree<Hulh, F32Cas> f32_;
     Tree<Hulh, Fix64> fix_;
     Tree<Hulh, Bf16Cas> bf16_;
+    Tree<Hulh, Pack64> pack_;
     std::unique_ptr<TreeSet<Hulh>> own_;
 };
 

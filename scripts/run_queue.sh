@@ -7,7 +7,8 @@ source scripts/guard.sh
 LIMIT=${LIMIT:-3300}
 export OMP_PROC_BIND=close OMP_PLACES=cores
 start=$SECONDS
-mkdir -p results/raw/scaling results/raw/quality results/raw/match
+mkdir -p results/raw/scaling results/raw/quality results/raw/match \
+         results/raw/ext/scaling results/raw/ext/quality results/raw/ext/sweep
 [ -f results/states.txt ] || ./build/main_gen_states
 pending=0
 while IFS=$'\t' read -r est out cmd; do
