@@ -12,6 +12,7 @@
 \acmDOI{}
 
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{xspace}
 \usepackage{tikz}
 \usetikzlibrary{positioning,fit,arrows.meta}
@@ -34,6 +35,10 @@
 \newcommand{\Fc}[2]{\fmt{PACK64+C(#1,#2)}\xspace}
 \newcommand{\eg}{e.g.,\xspace}
 \newcommand{\ie}{i.e.,\xspace}
+
+%% Let TeX stretch interword space a little instead of letting long \texttt or format
+%% names stick out of the column.
+\setlength{\emergencystretch}{1.5em}
 
 \bibliographystyle{ACM-Reference-Format}
 

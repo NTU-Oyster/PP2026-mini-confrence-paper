@@ -283,6 +283,7 @@ visits spread over depths, so we cannot say why the fourth level matters. Publis
 iteration ($B=1$) gives \V{swsp:m1:p8:PACK64_D4B1}$\times$; the gain flattens beyond $B=64$.
 
 \paragraph{Quality per iteration.}
+\begin{sloppypar}
 On one thread \Fpack matches \Fcas at every budget (paired differences
 \V{xagd:p1:b1e7:PACK64} to \V{xagd:p1:b1e5:PACK64} points, all intervals contain zero). On
 8 threads \Fc{2}{16} loses at most \V{xagdn:p8:b1e5:PACK64_D2B16} points, and all of its
@@ -297,6 +298,7 @@ root the threads explore as if their trees were private. In the sweep
 (\V{swagd:PACK64_D32B64} points) and $B=256$ (\V{swagd:PACK64_D4B256}). One interval of
 \Fpack also excludes zero (\V{xagd:p8:b1e7:PACK64} points at $10^7$; 250 states, one seed).
 Among twelve 8-thread comparisons, such a chance exclusion is likely.
+\end{sloppypar}
 
 \paragraph{Equal time.}
 More iterations did not buy better decisions. With $m=1$ and 100\,ms, \Fc{4}{64} runs

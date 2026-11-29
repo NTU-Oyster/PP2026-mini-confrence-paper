@@ -112,19 +112,21 @@ with \texttt{double} statistics, no atomics and no virtual loss. Root and PIMC t
 this non-atomic node.
 
 \subsection{Node statistics formats}
+\begin{sloppypar}
 Each node holds a visit count, three child indices and a reward sum. The visit count is
-always a \texttt{std::atomic<uint64\_t>} incremented with \texttt{fetch\_add}, so only the
+always a \texttt{std::\allowbreak atomic<uint64\_t>} incremented with \texttt{fetch\_add}, so only the
 reward sum varies (Table~\ref{tab:formats}). One templated search, parameterized by a format
 policy class, serves all formats.
-\begin{itemize}
+\end{sloppypar}
+\begin{itemize}\sloppy
 \item \Flock: \texttt{double} guarded by a per-node test-and-test-and-set spinlock (with
   \texttt{pause}), the classic locked tree parallelization. A lock wait is counted
   whenever the first exchange fails.
-\item \Fcas and \Fthirtytwo: \texttt{std::atomic<double>} or \texttt{<float>} updated by a
-  \texttt{compare\_exchange\_weak} loop; the reward is converted to the format first. Each
+\item \Fcas and \Fthirtytwo: \texttt{std::\allowbreak atomic<double>} or \texttt{<float>} updated by a
+  \texttt{compare\_\allowbreak exchange\_\allowbreak weak} loop; the reward is converted to the format first. Each
   failed exchange is counted as a retry.
-\item \Fix: \texttt{std::atomic<int64\_t>} holding the sum scaled by $2^{20}$; an update is
-  \texttt{fetch\_add(llrint(r$\cdot2^{20}$))}, a single \texttt{lock xadd} that never retries.
+\item \Fix: \texttt{std::\allowbreak atomic<int64\_t>} holding the sum scaled by $2^{20}$; an update is
+  \texttt{fetch\_add(\allowbreak llrint(r$\cdot2^{20}$))}, a single \texttt{lock xadd} that never retries.
 \item \Fbf: a 16-bit word holding a bfloat16 value; an update decodes to \texttt{float},
   adds, rounds to nearest-even and installs the result with a 16-bit CAS loop.
 \end{itemize}
@@ -132,9 +134,11 @@ policy class, serves all formats.
 \begin{table}[t]
 \caption{Reward-sum formats. Node size is \texttt{sizeof} the node (visit count, three
   32-bit child indices, sum, and the lock for \Flock). Rounding is the error bound of one
-  addition: relative to the sum for floating point, absolute for fixed point.}
+  addition: relative to the sum for floating point, absolute for fixed point. \Fpack stores
+  the visit count and the sum in one word (\S\ref{sec:pack}).}
 \label{tab:formats}
 \small
+\setlength{\tabcolsep}{4pt}
 \input{generated/tab_formats}
 \end{table}
 

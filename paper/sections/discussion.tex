@@ -56,7 +56,7 @@ game-theoretic optimum. The 8-thread $10^7$ cell uses 250 states and one seed.
 We treated the numeric format of the node statistics as a design dimension of tree-parallel
 ISMCTS. On heads-up limit Hold'em, 64-bit fixed point with \texttt{fetch\_add} is the best
 format. It is as accurate as FP64 at every budget we tested, faster than a floating-point CAS
-loop under heavy contention (most of all under SMT), and a few percent slower without
+loop under heavy contention, and a few percent slower without
 contention. A per-node lock is the slowest choice, FP32 changes decisions at $10^7$
 iterations, and BF16 cannot hold a running sum. Exact integer sums also let a thread buffer
 its updates of the hottest nodes. This lifts a shared tree to
@@ -64,6 +64,5 @@ its updates of the hottest nodes. This lifts a shared tree to
 the delay costs as much decision quality as the extra iterations gain in equal time. The
 granularity of the work matters more than the format. With cheap iterations, root
 parallelization should be used. With expensive ones, a shared fixed-point tree gives the best
-decisions under short time limits. Future work includes publish intervals that adapt to the
-budget, virtual losses that stay visible on buffered levels, closed-loop trees, multi-socket
-machines and hardware counters.
+decisions under short time limits. Future work includes adaptive publish intervals, virtual
+losses visible on buffered levels, closed-loop trees and multi-socket machines.
