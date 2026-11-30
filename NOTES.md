@@ -197,3 +197,24 @@
     估計 7.6 小時機器時間。OMP_DISPLAY_AFFINITY 寫入 slurm log。
   - Arm FEAT_LSFE 已查證（Arm 文件 109697, issue 2025_09）：「implements A64 base Atomic floating-point in-memory
     instructions」、「OPTIONAL from Armv9.3」。指令 LDFADD 等（Arm ARM ddi0487 C7.2.223）。
+  - 測試卡住（11/30）：新加的對齊測試把 `some_state(seed, street)` 參數寫反成 street 5，產生狀態的迴圈永不結束；
+    SEIREN 測試 job 45 分鐘逾時、重跑 queue 因依賴失敗被取消。改正後兩台機器 25597 checks 0 failures，
+    `build/main_bench` md5 修正前後相同（未重建）。
+  - 叢集不允許 `--exclusive`（hw QoS 每 job 16 CPU）→ Limitations (9)。
+  - queue.sbatch 改成剩餘分片時自動再送出自己（同節點、沒有排隊中的後繼才送），8 小時的清單不需人工接續。
+  - microbenchmark 第一版有錯：共享變數跨 run 沒有歸零，float 和累積到 2^22 後 x + 0.25 == x，CAS 寫回相同值永不失敗，
+    cas_f32 失敗率變 0。已改成每個 run 歸零，舊結果移到 `results/raw/rerun/discarded/`，不使用。
+    其他操作不受影響的初步觀察：有 100–1500 ns 私有工作、p ≤ 8 時五種操作成本相同（約一次 cache line 轉移）；
+    lock > CAS > fetch_add 只在高爭用（無工作或 SMT）出現；faa2 在飽和時約為 faa 的 2 倍，有工作時幾乎相同
+    （第二次 RMW 打在已持有的 line 上）→ 解釋 PACK64 在搜尋中省下的是本來就便宜的那次 RMW。
+  - 深度分布（`depth_profile`，50 狀態 × seed 1000，m = 1、p = 8、N = 10^6，D = 0 的樹）：
+    前 4 層佔 82% 更新，但逐層平滑下降；決定性的是「最熱的未緩衝節點」被多少比例的迭代更新：
+    D = 2 → 54%、D = 3 → 33%、D = 4 → 11%、D = 5 → 0.6%；同批時間中位數 0.149 / 0.109 / 0.046 / 0.028 s。
+  - 系上工作站（論文只寫「a shared two-socket workstation」，主機名與帳號不進 repo）：2 × 8352V、144 邏輯 CPU、
+    gcc 16.2.1、perf_event_paranoid = 2（可用 perf）。測試 25597 checks 0 failures。
+    試跑（1 狀態）：每 (state, seed) 15–17 s → 50 × 3 × m∈{1,64,8} 約 2 小時；綁定已用 OMP_DISPLAY_AFFINITY 確認
+    （≤ 36 只在 socket 0 每核一 thread；72 為兩 socket 每核一 thread）。
+    perf 事件：ocr.demand_rfo.l3_hit.snoop_hitm、mem_load_l3_hit_retired.xsnp_fwd、mem_load_l3_miss_retired.remote_hitm、
+    l2_rqsts.rfo_miss（4 個通用計數器，SMT 下不需 multiplexing，已確認 100%）。試跑 36 threads：F64_CAS IPC 0.035、
+    196 萬次 RFO HITM；PACK64+C(4,64) 29 萬次。正式批次排在 00:30 起（每批 ≤ 1 小時、間隔 10 分鐘、開始前檢查 load），
+    microbenchmark 04:30。

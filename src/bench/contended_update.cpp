@@ -126,6 +126,15 @@ int main(int argc, char** argv) {
                     const auto per = std::max<uint64_t>(
                         20000, static_cast<uint64_t>(seconds * 1e9 / (work + 20.0) / p));
                     Line& L = *shared;
+                    // Fresh values for every run: a float sum that grew across runs would
+                    // stop changing (x + 0.25 == x from 2^22 on), and a CAS that writes back
+                    // an unchanged value can never fail, hiding the contention.
+                    L.held.store(0, kRelaxed);
+                    L.f64.store(0, kRelaxed);
+                    L.f32.store(0, kRelaxed);
+                    L.a.store(0, kRelaxed);
+                    L.b.store(0, kRelaxed);
+                    for (int t = 0; t < pmax; ++t) own[t].a.store(0, kRelaxed);
                     Result r;
                     if (name == "lock")
                         r = run(p, per, k, [&](int) -> uint64_t {
