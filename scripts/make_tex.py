@@ -291,6 +291,15 @@ def ws_values(v):
             v["wratiohi:" + k] = f2(r["ratio_hi"])
     if (SUMMARY / "ws_usl.csv").exists():
         usl_values(v, "ws_", "wu")
+    if (SUMMARY / "ws_perf.csv").exists():
+        for r in rows("ws_perf.csv"):
+            k = f"m{r['playouts']}:p{r['threads']}:{r['series']}"
+            v["pipc:" + k] = f"{float(r['ipc']):.2f}" if float(r["ipc"]) >= 0.1 else f"{float(r['ipc']):.3f}"
+            v["phitm:" + k] = f2(r["rfo_hitm_per_iter"])
+            v["pfwd:" + k] = f2(r["fwd_per_iter"])
+            v["premote:" + k] = f2(r["remote_per_iter"])
+            v["pcyc:" + k] = f"{float(r['cycles_per_iter']):,.0f}".replace(",", "\\,")
+            v["pstates"] = r["states"]
 
 
 RATIO_ROWS = [("F64_LOCK", "F64_CAS"), ("F64_CAS", "F32_CAS"), ("F64_CAS", "FIX64"),
