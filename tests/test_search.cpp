@@ -180,6 +180,7 @@ static void test_parallel() {
         parallel_invariants<F64Lock>(p);
         parallel_invariants<F64Cas>(p);
         parallel_invariants<F32Cas>(p);
+        parallel_invariants<F32CasA32>(p);
         parallel_invariants<Fix64>(p);
         parallel_invariants<Bf16Cas>(p);
         const Hulh s = some_state(4, 1);
@@ -204,7 +205,13 @@ static RootStats pack_run(const Hulh& s, uint64_t n, int p, uint64_t seed, int d
     return tree_search<Hulh, Pack64>(t, s, s.player(), n, p, seed);
 }
 static void test_pack() {
-    std::printf("sizeof(Node): PACK64 %zu\n", sizeof(Node<Pack64>));
+    std::printf("sizeof(Node): PACK64 %zu F32_A32 %zu\n", sizeof(Node<Pack64>), sizeof(Node<F32CasA32>));
+    CHECK(sizeof(Node<F32CasA32>) == 32 && alignof(Node<F32CasA32>) == 32);
+    {  // Alignment changes the layout only: one thread gives bit-identical results.
+        const Hulh s = some_state(2, 5);
+        const auto a = tree_run<F32Cas>(s, 20001, 1, 4), b = tree_run<F32CasA32>(s, 20001, 1, 4);
+        for (int k = 0; k < kActions; ++k) CHECK(a.visits[k] == b.visits[k] && a.sum[k] == b.sum[k]);
+    }
     CHECK(sizeof(Node<Pack64>) == 24 || PM_NODE_ALIGN > 8);
     for (int street = 0; street < 4; ++street)
         for (uint64_t seed = 1; seed <= 3; ++seed) {

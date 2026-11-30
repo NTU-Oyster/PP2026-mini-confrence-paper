@@ -110,6 +110,13 @@ struct F32Cas {
     using Cell = FloatCasCell<float>;
 };
 
+// F32_CAS with every node aligned to 32 bytes: a 24-byte F32 node otherwise
+// straddles two cache lines at 2 of every 8 positions in the pool.
+struct F32CasA32 : F32Cas {
+    static constexpr const char* kName = "F32_CAS_A32";
+    static constexpr int kAlign = 32;
+};
+
 struct Fix64 {
     static constexpr const char* kName = "FIX64";
     static constexpr double kScale = 1 << 20;
@@ -174,6 +181,12 @@ struct Pack64 {
     template <class T> using Counter = std::atomic<T>;
     using Aux = NoAux;
 };
+
+// Node alignment requested by a policy (default: none beyond PM_NODE_ALIGN).
+template <class P, class = void>
+struct policy_align : std::integral_constant<int, 1> {};
+template <class P>
+struct policy_align<P, std::void_t<decltype(P::kAlign)>> : std::integral_constant<int, P::kAlign> {};
 
 template <class P, class = void>
 struct is_fused : std::false_type {};

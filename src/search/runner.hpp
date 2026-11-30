@@ -16,7 +16,7 @@ constexpr int kPimcWorlds = 64;  // a multiple of every thread count used (1..16
 class Runner {
 public:
     Runner(const SearchConfig& cfg, int max_threads)
-        : cfg_(cfg), serial_(cfg), lock_(cfg), f64_(cfg), f32_(cfg), fix_(cfg), bf16_(cfg), pack_(cfg) {
+        : cfg_(cfg), serial_(cfg), lock_(cfg), f64_(cfg), f32_(cfg), fix_(cfg), bf16_(cfg), pack_(cfg), f32a_(cfg) {
         // Per-thread trees exist only when a scheme needs them.
         max_threads_ = max_threads;
     }
@@ -33,6 +33,7 @@ public:
             if (format == F64Lock::kName) return tree_search(lock_, s, me, budget, p, seed);
             if (format == F64Cas::kName) return tree_search(f64_, s, me, budget, p, seed);
             if (format == F32Cas::kName) return tree_search(f32_, s, me, budget, p, seed);
+            if (format == F32CasA32::kName) return tree_search(f32a_, s, me, budget, p, seed);
             if (format == Fix64::kName) return tree_search(fix_, s, me, budget, p, seed);
             if (format == Bf16Cas::kName) return tree_search(bf16_, s, me, budget, p, seed);
             // PACK64 or PACK64_D<depth>B<every>: fused word, optional write combining.
@@ -62,6 +63,7 @@ private:
     Tree<Hulh, Fix64> fix_;
     Tree<Hulh, Bf16Cas> bf16_;
     Tree<Hulh, Pack64> pack_;
+    Tree<Hulh, F32CasA32> f32a_;
     std::unique_ptr<TreeSet<Hulh>> own_;
 };
 

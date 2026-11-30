@@ -1,7 +1,7 @@
 \section{Discussion and Limitations}
 \label{sec:discussion}
 
-\paragraph{What the format buys.}
+\paragraph{What the format buys}
 On x86 the format of the reward sum selects the synchronization protocol. \Fix is the only
 format we tested that gets a native lock-free update without changing decisions. Without
 contention it is slightly slower than \Fcas (ratio \V{ratio:m1:b1e6:p1:F64_CAS/FIX64} on one
@@ -14,7 +14,7 @@ faster. FP32 is safe only while the sums stay well below $2^{24}$ times the rewa
 resolution. That bound depends on the budget, which makes FP32 a poor default for searches
 that may run longer.
 
-\paragraph{When to share a tree.}
+\paragraph{When to share a tree}
 The format only matters when tree parallelization is used at all. With cheap iterations and
 a tiny tree, root parallelization is several times faster and gives equal or better
 decisions. A shared tree is worth its synchronization cost only when the work between
@@ -22,7 +22,7 @@ updates is long enough. In our runs that meant 64 rollouts per leaf; then poolin
 iterations in one tree gives better decisions at equal time than splitting them over
 private trees.
 
-\paragraph{What exactness buys.}
+\paragraph{What exactness buys}
 Exact integer sums do not depend on the order of the additions. This makes the statistics
 order-independent, and it makes delaying and merging updates free of numerical side effects.
 Here, packing the visit count with the sum saves atomics but not time under contention.
@@ -33,7 +33,7 @@ which hold for chip counts, scores and win/draw/loss outcomes. A neural value wo
 quantized, as in \Fix. The merging stays exact for the quantized terms, though the
 quantization itself rounds.
 
-\paragraph{Limitations.}
+\paragraph{Limitations}
 (1) All measurements come from one machine and at most 8 physical cores of one socket;
 cross-socket and many-core behaviour are untested, and we make no general claims.
 (2) We could not use hardware counters, so the cache-line explanations in

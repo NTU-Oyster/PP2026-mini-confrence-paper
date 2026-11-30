@@ -3,7 +3,7 @@
 
 \subsection{Game and search}
 
-\paragraph{Heads-up limit Hold'em.}
+\paragraph{Heads-up limit Hold'em}
 Blinds are 0.5 and 1 small bet; bets are 1 small bet on the first two betting rounds and 2 on
 the last two; each round allows at most four bets or raises. The actions are fold,
 check/call and bet/raise, with illegal actions masked. The engine, including a 7-card hand
@@ -11,7 +11,7 @@ evaluator, is our own C++17 code. The evaluator is checked against exhaustive en
 all 5-card subsets on random hands, and the rules against hand-written cases (bet caps, bet
 sizes, fold payoffs and split pots).
 
-\paragraph{ISMCTS.}
+\paragraph{ISMCTS}
 We use single-observer ISMCTS~\cite{cowling2012ismcts}. Each iteration samples the
 opponent's hole cards and the remaining deck uniformly from the cards the searcher cannot
 see, then descends from the root. A node is the public action sequence since the searched
@@ -31,7 +31,7 @@ iteration updates one of the at most three children of the root. This makes the 
 the shared statistics: there is little memory traffic, but a few cache lines receive almost
 all writes.
 
-\paragraph{Rollouts per leaf ($m$).}
+\paragraph{Rollouts per leaf ($m$)}
 We run each experiment with $m\in\{1,8,64\}$; $m=1$ is standard ISMCTS. The budget is a
 number of iterations, so $m$ does not change the number of tree updates. It only lengthens
 the private work between them: a sequential iteration takes \V{iterns:m1:b1e6}\,ns,
@@ -142,14 +142,14 @@ policy class, serves all formats.
 \input{generated/tab_formats}
 \end{table}
 
-\paragraph{Overflow of \Fix.}
+\paragraph{Overflow of \Fix}
 Each visit adds a virtual loss of magnitude 1 and later the correction $r-\mathrm{vl}$, so
 one update is at most $1.5\cdot2^{20}<2^{21}$ in magnitude. Completed visits contribute at
 most $|r|\le0.5$ each, and at most $p$ virtual losses are outstanding. After $V$ visits,
 $|S|\le2^{20}(0.5V+p)$. For $V=10^9\approx2^{30}$ this is below $2^{50}$, far from
 $2^{63}$.
 
-\paragraph{Rounding.}
+\paragraph{Rounding}
 \Fix rounds each addition to $2^{-21}$ absolute and adds integers exactly, so its error
 grows at most linearly in $V$ and does not depend on the size of the sum. A floating-point
 sum $S$ rounds each addition to half the spacing of $S$. For \Fthirtytwo that spacing is
@@ -161,7 +161,7 @@ time and does not average out. For \Fbf the spacing is $2^{-7}|S|$, so for $|S|\
 2 or more, and a correction of magnitude at most 1.5 is either rounded to a multiple of 2 or
 lost.
 
-\paragraph{Virtual loss.}
+\paragraph{Virtual loss}
 A thread descending through a node increments its visit count and adds a virtual loss of
 $-1$ from the point of view of the player to move there (the worst possible outcome is
 $-0.5$, so this strongly discourages others from following). On the way back it adds
@@ -169,7 +169,7 @@ $r+1$, so each visit costs two reward updates. The same code path is used by eve
 With $p=1$ the tree-parallel search and the sequential search with virtual loss produce
 bit-identical statistics for the same seed. Our tests check this.
 
-\paragraph{Expansion and memory.}
+\paragraph{Expansion and memory}
 A new child is published by a CAS on the parent's child index. A thread that loses the race
 uses the winner's node and reuses its own on the next expansion. Nodes come from one
 zero-initialized pool; each thread claims blocks of 64 nodes with one \texttt{fetch\_add}
@@ -178,11 +178,11 @@ alignment). In a small diagnostic run (8 states), padding every node to 64 bytes
 the one-rollout self-speedup on 8 threads only slightly, so false sharing is not the main
 cost.
 
-\paragraph{Counters.}
+\paragraph{Counters}
 Retries, lock waits, updates and node counts are kept in thread-private structures and
 summed after the search, so counting adds no shared writes.
 
-\paragraph{Correctness.}
+\paragraph{Correctness}
 ThreadSanitizer (with \texttt{std::thread} in place of OpenMP, which it cannot
 instrument) reports no race in the parallel searches, including \Fpack and write
 combining (\S\ref{sec:pack}). A deliberately racy negative control triggers it. ISMCTS beats a random player in Leduc Hold'em. On river states, the
@@ -200,7 +200,7 @@ property that no floating-point format offers. In both games the payoff is a who
 chips divided by a constant (the largest pot, 96 half small bets), so with $m$ rollouts per
 leaf every reward is an integer multiple of $u=1/(96m)$ and so is every sum of rewards.
 
-\paragraph{\Fpack: one word per node.}
+\paragraph{\Fpack: one word per node}
 Let $\beta=96m$ be the virtual loss in units of $u$. A node stores one 64-bit word
 \[W = n\cdot2^{38} + \textstyle\sum_{i}\,(x_i+\beta),\]
 where $n$ is the visit count and $x_i$ are the integer terms added so far. A descent adds
@@ -219,7 +219,7 @@ The sum is exact, so it does not depend on the order in which threads add their 
 rollout code is the same as for the other formats; the reward is converted to units only at
 the end, with \texttt{llrint}, which is exact here.
 
-\paragraph{Write combining on the hot levels.}
+\paragraph{Write combining on the hot levels}
 \Fpack still sends every update of a root child to one shared cache line. Because the sum is
 an exact integer, updates can be delayed and merged without changing their total. In
 \Fc{$D$}{$B$} each thread keeps the deltas for the nodes in the top $D$ levels of the

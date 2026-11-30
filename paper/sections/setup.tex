@@ -1,7 +1,7 @@
 \section{Experimental Setup}
 \label{sec:setup}
 
-\paragraph{Platform.}
+\paragraph{Platform}
 Table~\ref{tab:env} lists the machine. Every job ran on the same node of a shared Slurm
 cluster with a 16-CPU allocation: 8 physical cores and their SMT siblings, all on one socket.
 OpenMP threads are bound with \texttt{OMP\_PROC\_BIND=close} and \texttt{OMP\_PLACES=cores},
@@ -18,12 +18,12 @@ counters were not available to unprivileged users (\texttt{perf\_event\_paranoid
 \input{generated/tab_env}
 \end{table}
 
-\paragraph{Decision states.}
+\paragraph{Decision states}
 A fixed generator produces 1000 HULH decision points: 250 per betting round, each with random
 hole cards and board and a random non-folding betting history. All experiments use these
 states.
 
-\paragraph{Scaling (RQ1, RQ2).}
+\paragraph{Scaling (RQ1, RQ2)}
 We run 100 states $\times$ 5 seeds for every combination of scheme and format,
 $p\in\{1,2,4,8,16\}$, $m\in\{1,8,64\}$ and budgets $N\in\{10^5,10^6\}$ iterations (strong
 scaling). The sequential baseline runs on the same state and seed. Speedup is the sequential
@@ -35,7 +35,7 @@ the wall time per node visit. For pairwise comparisons between formats we use th
 geometric mean of the per-run time ratio. Its 95\% confidence interval comes from a
 bootstrap over states.
 
-\paragraph{Decision quality (RQ3).}
+\paragraph{Decision quality (RQ3)}
 The reference action for each state is the majority action of three \Fcas runs with
 $10^7$ iterations, $p=1$ and seeds that no other run uses. All three agree on
 \V{ref:unanimous}\% of the states. We then run every format with $N\in\{10^4,\dots,10^7\}$,
@@ -47,11 +47,11 @@ with a different seed does not reach 100\% agreement, so each format is compared
 \Fcas on the same states and seeds (the \emph{noise floor}). We report the paired
 difference with a 95\% bootstrap interval over states.
 
-\paragraph{Equal time.}
+\paragraph{Equal time}
 For the speed--quality trade-off, every scheme gets the same wall-clock limit (1, 10 or
 100\,ms) on 8 threads, for $m\in\{1,8,64\}$, on all 1000 states with one seed.
 
-\paragraph{Extension runs (RQ5).}
+\paragraph{Extension runs (RQ5)}
 The extension repeats these protocols for the designs of \S\ref{sec:pack} in separate jobs.
 Scaling compares \Fcas, \Fix, \Fpack, \Fc{2}{16} and \Fc{4}{64} with the same states,
 seeds and budgets as above. A sweep varies $D\in\{1,2,3,4,6,\text{all}\}$ at $B=64$ and
@@ -60,7 +60,7 @@ uses the same reference and metric. \Fcas is rerun in the same jobs as the paire
 with 8 threads; with one thread the search is deterministic, so \Fpack is paired with the
 \Fcas runs of the main study. The equal-time runs add \Fix and root parallelization.
 
-\paragraph{Sanity check.}
+\paragraph{Sanity check}
 Duplicate matches (each deal played twice with seats swapped, \V{pairs} pairs) against a
 random player, an always-call player and a rule-based player check that the agents are
 reasonable (Appendix~\ref{app:match}). The rule-based player estimates its equity against a random hand by Monte Carlo.

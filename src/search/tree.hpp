@@ -6,10 +6,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <memory>
 #include <type_traits>
+#include <vector>
 
 #include "stats/policies.hpp"
 #include "util/counters.hpp"
@@ -61,8 +63,10 @@ struct RootStats {
 #ifndef PM_NODE_ALIGN
 #define PM_NODE_ALIGN 8
 #endif
+template <class P>
+constexpr int node_align() { return policy_align<P>::value > PM_NODE_ALIGN ? policy_align<P>::value : PM_NODE_ALIGN; }
 template <class P, bool Fused = is_fused<P>::value>
-struct alignas(PM_NODE_ALIGN) NodeT {
+struct alignas(node_align<P>()) NodeT {
     typename P::template Counter<uint64_t> visits;
     typename P::template Counter<uint32_t> child[kActions];  // pool index, 0 = absent
     [[no_unique_address]] typename P::Aux aux;
@@ -150,6 +154,10 @@ public:
         double loss[G::kMaxDepth];
         int depth = 0;
         N* node = &at(kRoot);
+        // Event counts of this iteration live in a local so that they stay in
+        // registers: incrementing a counter in memory next to every lock-prefixed
+        // RMW adds a fixed cost per update and changes the contention it measures.
+        Counters lc;
 
         while (!s.terminal()) {
             const int mover = s.player();
@@ -177,15 +185,15 @@ public:
                     if (depth < combine_depth_) pend_add(w, index_of(ch), d);
                     else {
                         ch->word.fetch_add(d, kRelaxed);
-                        ++w.c.atomics;
-                        ++w.c.updates;
+                        ++lc.atomics;
+                        ++lc.updates;
                     }
                 } else {
                     ch->visits.fetch_add(1, kRelaxed);
-                    w.c.atomics += kShared;
+                    lc.atomics += kShared;
                     if constexpr (VirtualLoss) {
-                        ch->sum.add(vl, ch->aux, w.c);
-                        w.c.atomics += kShared;
+                        ch->sum.add(vl, ch->aux, lc);
+                        lc.atomics += kShared;
                     }
                 }
             }
@@ -215,17 +223,18 @@ public:
                 if (i < combine_depth_) pend_add(w, index_of(path[i]), d);
                 else {
                     path[i]->word.fetch_add(d, kRelaxed);
-                    ++w.c.atomics;
-                    ++w.c.updates;
+                    ++lc.atomics;
+                    ++lc.updates;
                 }
             }
             if (combine_depth_ && ++w.since_flush >= combine_every_) flush(w);
         } else {
             for (int i = depth; i-- > 0;) {
-                path[i]->sum.add(r - loss[i], path[i]->aux, w.c);
-                w.c.atomics += kShared;
+                path[i]->sum.add(r - loss[i], path[i]->aux, lc);
+                lc.atomics += kShared;
             }
         }
+        w.c += lc;
     }
 
     RootStats root_stats() const {
@@ -237,6 +246,31 @@ public:
             load_stats(at(k), out.visits[a], out.sum[a]);
         }
         out.bytes_per_node = sizeof(N);
+        return out;
+    }
+    // Per tree level (1 = children of the root): nodes, total visits, visits of the most
+    // visited node. Read after a search; analysis only (Appendix, combining depth).
+    std::vector<std::array<uint64_t, 3>> depth_profile() const {
+        std::vector<std::array<uint64_t, 3>> out;
+        std::vector<uint32_t> level{kRoot}, next;
+        while (!level.empty()) {
+            next.clear();
+            std::array<uint64_t, 3> row{0, 0, 0};
+            for (uint32_t i : level)
+                for (int a = 0; a < kActions; ++a) {
+                    const uint32_t k = at(i).child[a].load(std::memory_order_acquire);
+                    if (!k) continue;
+                    uint64_t v;
+                    double sum;
+                    load_stats(at(k), v, sum);
+                    ++row[0];
+                    row[1] += v;
+                    row[2] = std::max(row[2], v);
+                    next.push_back(k);
+                }
+            if (row[0]) out.push_back(row);
+            level.swap(next);
+        }
         return out;
     }
     const SearchConfig& config() const { return cfg_; }

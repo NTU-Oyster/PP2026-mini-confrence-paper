@@ -174,3 +174,26 @@
   - 論文：新增 §3.4 方法、RQ5 結果（Fig. 6–7）、setup、discussion、intro 貢獻、摘要與結論改寫。
     為了把正文壓在 10 頁內：Fig. 3（efficiency）、Fig. 7（RQ4 模型圖）與對打表移到附錄（課程規定附錄不限頁數），
     圖高略縮。正文剛好在第 10 頁結束，參考文獻從第 11 頁開始，共 12 頁；無未定義值。
+- 2026-11-30 修訂（模擬審稿 W2）：**主實驗與延伸實驗數字不一致的原因已查明**。
+  - 現象：m = 1、p = 8、N = 10^6 時 FIX64 主實驗 0.44x、延伸 0.63x；F64_CAS 0.41x → 0.51x。
+    但 p = 1 反過來：F64_CAS 0.147 s → 0.189 s（慢 28%）。
+  - 排除：同一節點 hitoha、同 CPU 0-7,72-79（兩批 queue.log）；CMakeLists 與編譯參數沒變；
+    同狀態同 seed 的 node_count、updates 完全相同（搜尋軌跡相同）；序列基準兩批一樣（9.60M vs 9.54M iter/s）；
+    兩批 load average 範圍相近。
+  - 定位（同一個 job 內交錯執行，20 狀態 × 1 seed，m = 1，scratch，不進論文）：
+    old = b2be13b（主實驗）、ext = bdec3e6（延伸實驗）。F64_CAS p = 1：0.158 / 0.210 s；p = 8：0.288 / 0.241 s，
+    在同一 job 中重現，所以不是負載漂移，是程式碼。
+  - 二分：(1) 把計數器移到區域變數 → 無變化（推翻「計數器寫入」假設，但修正保留）；
+    (2) 只把 combine 深度判斷限定 PACK64 → 無變化；(3) **只把 `select()` 改回舊版 → 完全回到主實驗數字**。
+  - 原因：為 PACK64 改寫 `select()` 時，非 PACK64 格式的讀取順序也變了：
+    舊版先讀所有子節點 visits、算 log、第二個迴圈才讀 sum；新版同一迴圈連續讀同一節點的 visits 與 sum。
+    p = 8 時新版較快（每個子節點的 cache line 只搬一次；舊版在 log 期間 line 可能被他人寫走而要再搬一次）；
+    p = 1 時新版慢約 35%（只影響原子型別，序列版不受影響；組語差異看不出單一原因，無 perf 不再追）。
+  - 決定：重跑沿用新版 `select()`（RQ5 全部用它；有爭用時較快），所有方案同一執行檔、同一 job、隨機交錯。
+    論文附錄用一兩句說明：m = 1 共享樹的速度對 UCB 讀取順序敏感（±30%）。
+  - 重跑設計：`worklist.py rerun`，p ∈ {1,2,4,8,16}（比修訂指示的 {1,8,16} 多 2、4，供 Fig. 2 與 USL 同批擬合），
+    m ∈ {1, 64}（m = 8 排最後、有時間才跑），N = 10^6，100 狀態 × 5 seeds，`main_bench --shuffle 1`。
+    方案：serial、F64_LOCK、F64_CAS、F32_CAS、FIX64、PACK64、D2B16、D4B64、root；m = 1 另加 F32_CAS_A32（§4.2）。
+    估計 7.6 小時機器時間。OMP_DISPLAY_AFFINITY 寫入 slurm log。
+  - Arm FEAT_LSFE 已查證（Arm 文件 109697, issue 2025_09）：「implements A64 base Atomic floating-point in-memory
+    instructions」、「OPTIONAL from Armv9.3」。指令 LDFADD 等（Arm ARM ddi0487 C7.2.223）。

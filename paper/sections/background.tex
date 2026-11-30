@@ -1,7 +1,7 @@
 \section{Background and Related Work}
 \label{sec:background}
 
-\paragraph{MCTS and ISMCTS.}
+\paragraph{MCTS and ISMCTS}
 Each MCTS iteration selects a path from the root by a bandit rule, typically UCB1
 (UCT)~\cite{auer2002ucb,kocsis2006uct}, expands one new node, simulates the rest of the
 game with a rollout policy, and adds the result to the statistics of every node on the
@@ -11,14 +11,14 @@ the hidden state. Single-observer ISMCTS~\cite{cowling2012ismcts} samples a
 the start of every iteration and searches a tree of the searcher's information sets, so
 statistics from different determinizations are pooled in the same nodes.
 
-\paragraph{PIMC.}
+\paragraph{PIMC}
 Perfect-information Monte Carlo samples $K$ determinizations, solves each one as a
 perfect-information game, and combines the root statistics. It is the classic baseline for
 card games. It suffers from \emph{strategy fusion}: it assumes that later decisions can
 depend on information the player will not have~\cite{frank1998search,long2010pimc}. Its $K$
 searches are independent, which makes it embarrassingly parallel.
 
-\paragraph{Parallel MCTS.}
+\paragraph{Parallel MCTS}
 Chaslot et al.~\cite{chaslot2008parallel} classified parallel MCTS into leaf, root and tree
 parallelization. They introduced \emph{virtual loss}: a thread temporarily records a loss
 on the nodes it is visiting so that other threads choose different paths. Root
@@ -32,19 +32,19 @@ operations and analyzed virtual loss~\cite{mirsoleimani2017virtualloss}. Sephton
 al.~\cite{sephton2014parallel} parallelized ISMCTS with leaf, root, tree and tree with
 virtual loss on a strategy card game.
 
-\paragraph{Cost of atomic operations.}
+\paragraph{Cost of atomic operations}
 Schweizer et al.~\cite{schweizer2015atomics} measured atomic operations on x86. Their cost
 is dominated by where the cache line is, not by the operation itself; a contended line must
 move between cores on every update. An atomic integer add takes one such transfer. A CAS
 loop needs a load and a CAS, and it repeats both if another core wrote in between.
 
-\paragraph{Low-precision accumulation.}
+\paragraph{Low-precision accumulation}
 Recursive floating-point summation of $n$ terms has an error bound that grows with $n$ times
 the unit roundoff $u$~\cite{higham2002accuracy}. Once a running sum is large, every new term
 is rounded to the spacing of the sum, not of the term. BF16, with an 8-bit significand,
 is used for neural network training, typically with wider accumulators~\cite{kalamkar2019bf16}.
 
-\paragraph{Contended counters and exact sums.}
+\paragraph{Contended counters and exact sums}
 On a contended line the throughput of any atomic is bounded by the transfer of the line
 between cores~\cite{david2013everything,schweizer2015atomics}. Scalable statistics
 counters~\cite{dice2013counters} and flat combining~\cite{hendler2010flat} reduce the number
@@ -57,7 +57,7 @@ Root and tree parallelization have also been compared under time limits~\cite{st
 and WU-UCT~\cite{liu2020wuuct} corrects the statistics for in-flight simulations held by a
 central master instead of using virtual loss.
 
-\paragraph{Difference from prior work.}
+\paragraph{Difference from prior work}
 Prior parallel MCTS work treats the node statistics as given and varies the synchronization
 around them. Lock-free schemes either accept lost updates~\cite{enzenberger2010lockfree} or
 use atomics on a fixed type~\cite{mirsoleimani2018lockfree}. We make the numeric format the

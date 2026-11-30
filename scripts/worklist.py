@@ -124,7 +124,26 @@ def ext_quality():
                     f"--seed-begin 0 --seed-end 1 {UCB}")
 
 
-LISTS = {"scaling": scaling, "quality": quality, "match": match, "ext": ext}
+# Revision rerun (2026-11-30): every scheme compared in the paper's scaling results, in one
+# binary and one queue, interleaved in random order within each (state, seed); see NOTES.md.
+RERUN = ("serial,tree:F64_LOCK,tree:F64_CAS,tree:F32_CAS,tree:FIX64,tree:PACK64,"
+         "tree:PACK64_D2B16,tree:PACK64_D4B64,root")
+
+
+def rerun():
+    est = {1: 250, 8: 330, 64: 780}
+    for m in (1, 64, 8):  # m = 8 last: it is run only if time allows
+        for rep in range(5):
+            for b in range(0, 100, 25):
+                # F32 with 32-byte-aligned nodes tests the cache-line-straddle explanation (m = 1).
+                schemes = RERUN + (",tree:F32_CAS_A32" if m == 1 else "")
+                yield est[m], f"results/raw/rerun/scaling/m{m}_rep{rep}_b{b}.csv", (
+                    f"./build/main_bench --count 100 --begin {b} --end {b + 25} --playouts {m} "
+                    f"--rep-begin {rep} --rep-end {rep + 1} --budgets 1000000 --threads 1,2,4,8,16 "
+                    f"--shuffle 1 --schemes {schemes} {UCB}")
+
+
+LISTS = {"scaling": scaling, "quality": quality, "match": match, "ext": ext, "rerun": rerun}
 which = sys.argv[1] if len(sys.argv) > 1 else "all"
 for name in (("scaling", "quality", "match") if which == "all" else [which]):
     for est, out, cmd in LISTS[name]():

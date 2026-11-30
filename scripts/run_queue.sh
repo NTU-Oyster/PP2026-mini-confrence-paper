@@ -6,9 +6,14 @@ cd "$(dirname "$0")/.."
 source scripts/guard.sh
 LIMIT=${LIMIT:-3300}
 export OMP_PROC_BIND=close OMP_PLACES=cores
+# Thread placement of the first program of the job goes to the job log (stderr); later
+# programs use the same binding (printing it every time would flood the log).
+export OMP_AFFINITY_FORMAT='omp tid %n core %A'
+show=true
 start=$SECONDS
 mkdir -p results/raw/scaling results/raw/quality results/raw/match \
-         results/raw/ext/scaling results/raw/ext/quality results/raw/ext/sweep
+         results/raw/ext/scaling results/raw/ext/quality results/raw/ext/sweep \
+         results/raw/rerun/scaling
 [ -f results/states.txt ] || ./build/main_gen_states
 pending=0
 while IFS=$'\t' read -r est out cmd; do
@@ -17,7 +22,8 @@ while IFS=$'\t' read -r est out cmd; do
   t0=$SECONDS
   load0=$(cut -d' ' -f1 /proc/loadavg)
   # A shard counts as done only once it has finished cleanly and been renamed.
-  if $cmd --out "$out.part" < /dev/null; then
+  if OMP_DISPLAY_AFFINITY=$show $cmd --out "$out.part" < /dev/null; then
+    show=false
     mv "$out.part" "$out"
     echo "$(date +%F_%T) ok $((SECONDS - t0))s load $load0->$(cut -d' ' -f1 /proc/loadavg) cpus $(grep Cpus_allowed_list /proc/self/status | cut -f2) $out" >> results/raw/queue.log
   else

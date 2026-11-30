@@ -2,7 +2,7 @@
 \label{sec:results}
 
 Unless stated otherwise, scaling numbers are for $N=10^6$ iterations; $N=10^5$ gives the same
-picture, and all values are in \texttt{results/summary}.
+picture.
 
 \begin{figure*}[t]
 \centering
@@ -62,7 +62,7 @@ disappears when updates are rare.}
 \label{fig:contention}
 \end{figure*}
 
-\paragraph{Retries.}
+\paragraph{Retries}
 Figure~\ref{fig:contention} shows how often an update has to wait. With $m=1$, \Fcas fails
 \V{retry:m1:b1e6:p8:F64_CAS} times per update on 8 threads and \V{retry:m1:b1e6:p16:F64_CAS}
 on 16. \Flock fails to acquire the lock on the first attempt \V{lockw:m1:b1e6:p8:F64_LOCK}
@@ -71,7 +71,7 @@ and \V{lockw:m1:b1e6:p16:F64_LOCK} times per update. With $m=64$ the CAS rate fa
 however. Each update needs the contended cache line in exclusive state, whether or not it
 retries.
 
-\paragraph{Time per visit.}
+\paragraph{Time per visit}
 Wall time divided by node visits removes the effect of path length. With $m=1$ a visit costs
 \V{nspv:m1:b1e6:p1:F64_CAS}\,ns on one thread of \Fcas. On 8 threads it costs
 \V{nspv:m1:b1e6:p8:F64_CAS}\,ns (\Fcas), \V{nspv:m1:b1e6:p8:FIX64}\,ns (\Fix) and
@@ -109,7 +109,7 @@ the same few cache lines.
 \end{tabular}
 \end{table}
 
-\paragraph{Format against format.}
+\paragraph{Format against format}
 Table~\ref{tab:ratios} compares formats on identical runs. The lock costs
 \V{ratio:m1:b1e6:p8:F64_LOCK/F64_CAS}$\times$ the time of the CAS loop on 8 threads. Its
 holder must win the line twice, once to take the lock and once to release it, while a waiting
@@ -145,19 +145,19 @@ visit it is not cheaper (\V{nspv:m1:b1e6:p8:BF16_CAS}\,ns vs.\ \V{nspv:m1:b1e6:p
 accuracy at $10^7$ iterations. \Fbf is unusable.} Figure~\ref{fig:agreement} shows agreement
 with the reference action.
 
-\paragraph{Noise floor.}
+\paragraph{Noise floor}
 \Fcas itself agrees with the reference on \V{ag:p1:b1e4:F64_CAS}\%, \V{ag:p1:b1e5:F64_CAS}\%,
 \V{ag:p1:b1e6:F64_CAS}\% and \V{ag:p1:b1e7:F64_CAS}\% of runs at $10^4$--$10^7$ iterations
 ($p=1$). The remaining disagreements are Monte Carlo noise of the search itself; even the
 three reference runs are unanimous on only \V{ref:unanimous}\% of the states.
 
-\paragraph{Fixed point.}
+\paragraph{Fixed point}
 The 95\% interval of the paired difference between \Fix and \Fcas contains zero at every
 budget and both thread counts (\eg
 \V{agd:p1:b1e7:FIX64} [\V{agdlo:p1:b1e7:FIX64}, \V{agdhi:p1:b1e7:FIX64}] at $10^7$). The root
 value error is also the same (\V{mae:p1:b1e7:FIX64} vs.\ \V{mae:p1:b1e7:F64_CAS}).
 
-\paragraph{FP32.}
+\paragraph{FP32}
 \Fthirtytwo matches FP64 up to $10^6$ iterations. At $10^7$ its paired difference in
 agreement is \V{agd:p1:b1e7:F32_CAS} points [\V{agdlo:p1:b1e7:F32_CAS},
 \V{agdhi:p1:b1e7:F32_CAS}] with one thread and \V{agd:p8:b1e7:F32_CAS} points
@@ -168,13 +168,13 @@ where every reward is rounded to a multiple of $2^{-6}$. The extra errors are mo
 by a call (\V{conf:b1e7:F32_CAS:raise>call} runs against \V{conf:b1e7:F64_CAS:raise>call} for
 \Fcas).
 
-\paragraph{BF16.}
+\paragraph{BF16}
 \Fbf agrees on only \V{ag:p1:b1e7:BF16_CAS}--\V{ag:p1:b1e4:BF16_CAS}\% of runs at
 $10^4$--$10^7$ iterations, and it does not improve with budget. Its sums stop growing once the spacing exceeds the corrections, so the
 mean reward of frequently visited actions is wrong at any budget. Most of its errors again
 replace a raise by a call (\V{conf:b1e7:BF16_CAS:raise>call} runs at $10^7$).
 
-\paragraph{Parallel nondeterminism.}
+\paragraph{Parallel nondeterminism}
 On 8 threads the formats behave as on one thread. Up to $10^6$ iterations, the paired
 differences of \Flock, \Fthirtytwo and \Fix from \Fcas are below one point and all their
 intervals contain zero. Root parallelization at
@@ -193,7 +193,7 @@ measures how far it is from ISMCTS, not how good it is.
 \label{fig:pareto}
 \end{figure*}
 
-\paragraph{Equal time.}
+\paragraph{Equal time}
 Figure~\ref{fig:pareto} gives every scheme the same 10\,ms. With $m=1$, root parallelization
 dominates: \V{prps:t10ms:m1:root}\,M rollouts/s and \V{pag:t10ms:m1:root}\% agreement, against
 about \V{prps:t10ms:m1:FIX64}\,M and \V{pag:t10ms:m1:FIX64}\% for \Fix. With $m=64$ the order of
@@ -241,7 +241,7 @@ loss cancels the extra iterations in our workload.
 \label{fig:pack}
 \end{figure*}
 
-\paragraph{Packing alone.}
+\paragraph{Packing alone}
 \Fpack cuts the shared read-modify-writes from \V{xatom:m1:b1e6:p8:FIX64} to
 \V{xatom:m1:b1e6:p8:PACK64} per iteration. On one thread this pays: \Fpack is
 \V{xratio:m1:b1e6:p1:FIX64/PACK64}$\times$ faster than \Fix with $m=1$
@@ -253,7 +253,7 @@ $m=64$) and faster only on 16 SMT threads (\V{xratio:m1:b1e6:p16:FIX64/PACK64}).
 still writes a root child's line twice, so the hot lines remain hot. We lack the counters to
 explain why one word is slower than two words on the same line.
 
-\paragraph{Write combining.}
+\paragraph{Write combining}
 \Fc{4}{64} needs only \V{xatom:m1:b1e6:p8:PACK64_D4B64} shared atomics per iteration. With
 $m=1$ on 8 threads it runs \V{xsp:m1:b1e6:p8:PACK64_D4B64}$\times$ faster than the
 sequential search, against \V{xsp:m1:b1e6:p8:F64_CAS}$\times$ for \Fcas and
@@ -282,7 +282,7 @@ slowly up to $D=3$ (\V{swsp:m1:p8:PACK64_D3B64}$\times$), jumps at $D=4$
 visits spread over depths, so we cannot say why the fourth level matters. Publishing every
 iteration ($B=1$) gives \V{swsp:m1:p8:PACK64_D4B1}$\times$; the gain flattens beyond $B=64$.
 
-\paragraph{Quality per iteration.}
+\paragraph{Quality per iteration}
 \begin{sloppypar}
 On one thread \Fpack matches \Fcas at every budget (paired differences
 \V{xagd:p1:b1e7:PACK64} to \V{xagd:p1:b1e5:PACK64} points, all intervals contain zero). On
@@ -300,7 +300,7 @@ root the threads explore as if their trees were private. In the sweep
 Among twelve 8-thread comparisons, such a chance exclusion is likely.
 \end{sloppypar}
 
-\paragraph{Equal time.}
+\paragraph{Equal time}
 More iterations did not buy better decisions. With $m=1$ and 100\,ms, \Fc{4}{64} runs
 \V{xprps:t100ms:m1:PACK64_D4B64}\,M iterations per second against
 \V{xprps:t100ms:m1:FIX64}\,M for \Fix. Its agreement differs from that of \Fix by
