@@ -248,6 +248,26 @@ def ext(ref):
     pareto(ref, "ext/quality/t*.csv", "ext_pareto.csv", fix_pair=True)
 
 
+RERUN_PAIRS = [("F64_CAS", "FIX64"), ("F64_LOCK", "FIX64"), ("F64_LOCK", "F64_CAS"),
+               ("F64_CAS", "F32_CAS"), ("F32_CAS", "F32_CAS_A32"), ("F64_CAS", "F32_CAS_A32"),
+               ("F64_CAS", "root"), ("FIX64", "PACK64"), ("F64_CAS", "PACK64"),
+               ("PACK64", "PACK64_D2B16"), ("PACK64", "PACK64_D4B64"),
+               ("F64_CAS", "PACK64_D2B16"), ("F64_CAS", "PACK64_D4B64"), ("FIX64", "PACK64_D4B64"),
+               ("PACK64_D4B64", "root")]
+
+
+def rerun():
+    """Revision: all compared schemes in one interleaved queue (results/raw/rerun)."""
+    import glob
+    from common import RAW
+    if glob.glob(str(RAW / "rerun/scaling/*.csv")):
+        scaling("rerun/scaling/*.csv", "rerun_")
+        paired("rerun/scaling/*.csv", RERUN_PAIRS, "rerun_paired.csv")
+    if glob.glob(str(RAW / "../workstation/raw/*.csv")):
+        scaling("../workstation/raw/*.csv", "ws_")
+        paired("../workstation/raw/*.csv", RERUN_PAIRS, "ws_paired.csv")
+
+
 if __name__ == "__main__":
     scaling()
     paired()
@@ -257,3 +277,4 @@ if __name__ == "__main__":
     pareto(ref)
     match()
     ext(ref)
+    rerun()

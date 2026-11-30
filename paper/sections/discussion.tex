@@ -12,7 +12,10 @@ Narrower floating-point formats save memory that this workload does not need, an
 for it in accuracy at large budgets. On this machine, a node smaller than 32 bytes was not
 faster. FP32 is safe only while the sums stay well below $2^{24}$ times the reward
 resolution. That bound depends on the budget, which makes FP32 a poor default for searches
-that may run longer.
+that may run longer. These conclusions are specific to x86, which has no atomic
+floating-point add. Arm's optional FEAT\_LSFE adds atomic floating-point in-memory
+instructions~\cite{arm2025features}; where it is available, a floating-point sum no longer
+needs a CAS loop, although every addition still rounds.
 
 \paragraph{When to share a tree}
 The format only matters when tree parallelization is used at all. With cheap iterations and
@@ -42,13 +45,20 @@ cross-socket and many-core behaviour are untested, and we make no general claims
 closed-loop tree, keyed by information sets including public cards, would be much larger and
 less contended, and the balance between formats may differ.
 (4) Rollouts are uniformly random and the agent loses to a simple rule-based player
-(Table~\ref{tab:match}, Appendix~\ref{app:match}). Our conclusions concern the cost and accuracy of the search, not
-playing strength.
+(Table~\ref{tab:match}, Appendix~\ref{app:match}). This does not affect our conclusions:
+we measure the synchronization cost and numerical error of the search itself, which depend on
+the tree and the update rate, not on the strength of the moves.
 (5) Rollouts per leaf is a knob we added to vary contention. Real engines get longer
 iterations from heavier rollouts or neural evaluation instead.
 (6) The combining sweep uses 50 states and 2 seeds, and the equal-time runs one seed.
 (7) Decision quality is measured against a high-budget FP64 reference, not against the
 game-theoretic optimum. The 8-thread $10^7$ cell uses 250 states and one seed.
+(8) We do not report weak scaling. From any betting round the open-loop tree has at most
+16\,584 nodes and is fully expanded by $10^5$ iterations, so a larger budget per thread adds
+iterations but no nodes: the hot nodes, and with them the contention, are fixed by the tree,
+and weak scaling would only repeat the strong-scaling runs at longer run times.
+(9) Cluster nodes could not be reserved exclusively (a job is limited to 16 logical CPUs), so
+other jobs may have shared the node; every comparison is therefore interleaved within one job.
 
 \section{Conclusion}
 \label{sec:conclusion}

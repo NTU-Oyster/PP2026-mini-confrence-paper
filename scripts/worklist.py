@@ -131,6 +131,14 @@ RERUN = ("serial,tree:F64_LOCK,tree:F64_CAS,tree:F32_CAS,tree:FIX64,tree:PACK64,
 
 
 def rerun():
+    # Hardware evidence first (short): contended-update microbenchmark (cluster part), and
+    # visits per tree level after PACK64 + combining searches (Appendix, depth D). Built
+    # into build-mb/ so that build/ stays the binary of the scaling runs.
+    yield 200, "results/raw/rerun/microbench_cluster.csv", (
+        "./build-mb/contended_update --threads 1,2,4,8,16 --reps 5")
+    yield 200, "results/raw/rerun/depth_profile.csv", (
+        f"./build-mb/depth_profile --count 100 --states-used 50 --threads 8 --playouts 1 "
+        f"--budget 1000000 --depths 0,1,2,3,4,5,6 {UCB}")
     est = {1: 250, 8: 330, 64: 780}
     for m in (1, 64, 8):  # m = 8 last: it is run only if time allows
         for rep in range(5):

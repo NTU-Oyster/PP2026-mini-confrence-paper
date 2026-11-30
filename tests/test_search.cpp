@@ -208,7 +208,7 @@ static void test_pack() {
     std::printf("sizeof(Node): PACK64 %zu F32_A32 %zu\n", sizeof(Node<Pack64>), sizeof(Node<F32CasA32>));
     CHECK(sizeof(Node<F32CasA32>) == 32 && alignof(Node<F32CasA32>) == 32);
     {  // Alignment changes the layout only: one thread gives bit-identical results.
-        const Hulh s = some_state(2, 5);
+        const Hulh s = some_state(5, 2);  // seed 5, street 2 (turn)
         const auto a = tree_run<F32Cas>(s, 20001, 1, 4), b = tree_run<F32CasA32>(s, 20001, 1, 4);
         for (int k = 0; k < kActions; ++k) CHECK(a.visits[k] == b.visits[k] && a.sum[k] == b.sum[k]);
     }

@@ -19,12 +19,17 @@ MARK = dict(zip(SERIES, ["o", "s", "^", "D", "v", "P", "X"]))
 EXT = ["PACK64", "PACK64_D2B16", "PACK64_D4B64"]
 SWEEP = ["PACK64_D1B64", "PACK64_D2B64", "PACK64_D3B64", "PACK64_D6B64", "PACK64_D32B64",
          "PACK64_D4B1", "PACK64_D4B4", "PACK64_D4B16", "PACK64_D4B256"]
-ORDER = SERIES + EXT + SWEEP
+# Revision: F32-CAS with 32-byte-aligned nodes (cache-line straddle test).
+VARIANT = ["F32_CAS_A32"]
+ORDER = SERIES + EXT + SWEEP + VARIANT
 COLOR.update(zip(EXT, ["#7a4f2a", "#00a3c4", "#c42b5a"]))
 MARK.update(zip(EXT, ["h", "<", ">"]))
+COLOR["F32_CAS_A32"] = "#0e6b4a"
+MARK["F32_CAS_A32"] = "^"
 NAME = {"F64_LOCK": "F64-lock", "F64_CAS": "F64-CAS", "F32_CAS": "F32-CAS", "FIX64": "FIX64",
         "BF16_CAS": "BF16-CAS", "root": "Root-parallel", "pimc": "PIMC",
-        "PACK64": "PACK64", "PACK64_D2B16": "PACK64+C(2,16)", "PACK64_D4B64": "PACK64+C(4,64)"}
+        "PACK64": "PACK64", "PACK64_D2B16": "PACK64+C(2,16)", "PACK64_D4B64": "PACK64+C(4,64)",
+        "F32_CAS_A32": "F32-CAS (32 B aligned)"}
 
 
 def load(pattern):
