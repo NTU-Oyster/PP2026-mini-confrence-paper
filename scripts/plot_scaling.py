@@ -29,7 +29,7 @@ def frame(ax, m):
 
 
 def panels(name, col, ylabel, ideal, ylog):
-    fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.5), sharey=ylog is not None)
+    fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.2), sharey=ylog is not None)
     for ax, m in zip(axes, MS):
         frame(ax, m)
         if ideal:

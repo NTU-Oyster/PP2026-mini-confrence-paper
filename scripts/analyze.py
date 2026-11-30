@@ -266,6 +266,9 @@ def rerun():
     if glob.glob(str(RAW / "../workstation/raw/*.csv")):
         scaling("../workstation/raw/*.csv", "ws_")
         paired("../workstation/raw/*.csv", RERUN_PAIRS, "ws_paired.csv")
+        import shutil
+        from common import SUMMARY
+        shutil.copy(SUMMARY / "ws_scaling.csv", RAW / "../workstation/scaling.csv")
 
 
 if __name__ == "__main__":

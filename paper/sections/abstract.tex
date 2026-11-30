@@ -16,4 +16,7 @@ thread combine its updates of the hottest levels without changing the final sums
 gives the only shared tree that beats the sequential search with one rollout per leaf
 (\V{rsp:m1:p8:PACK64_D4B64}$\times$, \V{rratio:m1:p8:F64_CAS/PACK64_D4B64}$\times$ faster than
 the CAS loop), but its delayed updates cost as much decision quality per iteration as the
-extra iterations gain in equal time.
+extra iterations gain in equal time. On 72 cores of two sockets no shared tree without
+combining beats the sequential search with one rollout per leaf, fixed point stays
+\V{wratio:m1:p72:F64_CAS/FIX64}$\times$ ahead of the CAS loop, and only combining and root
+parallelization keep gaining across the socket boundary.

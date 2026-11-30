@@ -24,6 +24,15 @@ combining parameters and the visit distribution of \S\ref{sec:rq5}.
 
 \begin{figure*}[t]
 \centering
+\includegraphics[width=\textwidth]{fig_usl_ws}
+\caption{Workstation: measured self-speedup (solid) and the Universal Scalability Law fitted on
+  1--8 threads (dashed), $N=10^6$. The shaded region (16--72 threads) is predicted; 72
+  threads span both sockets.}
+\label{fig:uslws}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
 \includegraphics[width=\textwidth]{fig_micro}
 \caption{RQ2: time per update of one shared cache line beyond the private work between
   updates, median of 5 repetitions. ``2 x fetch\_add'' updates two words of the same line.

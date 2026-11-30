@@ -237,3 +237,23 @@
 - 工作站排程提前：scaling/perf 批次 23:00 開始（使用者同意提早）。
 - 工作站 top/uptime 快照含登入名稱：每次 rsync 後先跑 `scripts/scrub_ws.sh`（名稱由環境變數給，不寫進 repo）再 commit。
 - 頁數：Fig. 4（重試次數）與 Fig. 9（combining 參數）移到附錄；目前正文結束於第 10 頁中段，留約半頁給工作站小節。
+
+## 2026-12-01 凌晨：工作站 scaling 完成、論文第二輪
+
+- 夜間批次 23:00–01:58 在一台負載最輕的工作站完成（m=1、perf、m=64、m=8；50 狀態 × 3 seed，
+  p = 1,2,4,8,16,24,36 綁 socket 0 的核心與記憶體，p = 72 spread 兩個 socket 各一 thread/核心）。
+  每批前後負載記在 `results/env/workstation/`；結束時無殘留 process。資料拉回後先跑 `scrub_ws.sh`。
+- 分析：`analyze.py`（ws_ 前綴，另寫 `results/workstation/scaling.csv`）、`plot_ws.py`（fig_ws，虛線為 socket 邊界）、
+  `fit_usl.py ws_ 1,2,4,8 16,24,36,72 fig_usl_ws`、`perf_summary.py`、`make_tex.py`。
+- 主要結果：
+  - m=1 沒有任何未 combining 的共享樹超過序列版（PACK64 在 36 threads 最高 0.98×）；F64-CAS/FIX64 時間比
+    36 threads 1.36、72 threads 1.44；m=64 時也不再縮小（72 threads 1.47）。
+  - 未 combining 的格式在 24–36 threads 後停止成長，72 的中位數都比 36 低；combining 與 root 跨 socket 仍成長。
+  - perf（m=1，36 threads）：F64-CAS IPC 0.056、每迭代 25k cycles（序列 650）；FIX64 的 RFO-HITM/迭代反而比 CAS 多
+    （5.1 vs 3.3）但 cycles 較少（16k）；combining 降到 1.57。72 threads 約每迭代 1 次 remote HITM（combining 0.24）。
+  - root 在工作站 8 threads 只有 4.3×（叢集 7.5×），但 user-mode cycles/迭代只從 652 增到 770，
+    損失在未計數的部分（kernel 時間、頻率或其他使用者），未拆解，論文照實寫。
+  - USL 用 1–8 threads 擬合，預測 16/36/72 的平均誤差 14/39/64%（Amdahl 21/47/74%）。
+- 論文：新增 §5.6 Two sockets（Fig. 5）、附錄 fig_usl_ws；RQ4 末段改寫；abstract 加一句；
+  為了把正文壓回 10 頁，縮小 Fig 2/4/6 高度，並精簡 RQ1 PIMC、F32 對齊、FP32 混淆矩陣句、討論與 Limitations、結論。
+  正文剛好結束在第 10 頁，References 從第 11 頁開始。PDF 中的 "1.47×" 是新的 m=64、72 threads 比值，不是舊數字。
