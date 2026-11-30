@@ -22,5 +22,5 @@ timeout 2000 ssh -o BatchMode=yes "$WS_USER@$best" 'cd ~/pp-final &&
   BIN=./build/contended_update OMP_PROC_BIND=spread timeout 600 \
     scripts/run_microbench.sh results/workstation/microbench_72.csv 72 --reps 5 2> results/workstation/microbench_72.log
   { date; uptime; top -b -n 1 | head -30; } > results/env/workstation/$(date +%Y%m%d_%H%M%S)_mb_after.txt
-  ls -la results/workstation/microbench_*.csv; pgrep -u $(id -u) -a contended_update || echo none-left'
+  ls -la results/workstation/microbench_*.csv; pgrep -u $(id -u) -af "[c]ontended_update" || echo none-left'
 echo "$(date +%F_%T) microbench done on $best"

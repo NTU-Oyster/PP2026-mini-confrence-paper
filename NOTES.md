@@ -218,3 +218,22 @@
     l2_rqsts.rfo_miss（4 個通用計數器，SMT 下不需 multiplexing，已確認 100%）。試跑 36 threads：F64_CAS IPC 0.035、
     196 萬次 RFO HITM；PACK64+C(4,64) 29 萬次。正式批次排在 00:30 起（每批 ≤ 1 小時、間隔 10 分鐘、開始前檢查 load），
     microbenchmark 04:30。
+
+## 2026-11-30 夜：重跑完成、論文改寫第一輪
+- 叢集交錯重跑完成（60 shards，m = 1/8/64 × 5 seeds × 100 狀態；10 種方案含 F32_CAS_A32），microbenchmark 已用修正版重跑。
+- 論文的速度數字全部改用重跑資料（`r` 前綴 macro，`make_tex.py: rerun_values`）；舊 Fig. 8（PACK64/combining 速度）併入 Fig. 2。
+  BF16 與 PIMC 沒重跑，只在文中以「earlier runs」引用其對自身序列基準的數字。Table 3 改為 `generated/tab_ratios.tex`，四組比較皆含 m = 1/8/64。
+- F32 對齊（32 B）：8 threads 時比 packed F32 快 1.08×，與 F64_CAS 相同（1.00），p = 1 無差 → 保留「跨 cache line」解釋，改為有實驗支持。
+- USL（σ, κ ≥ 0，p ∈ {1,2,4}）：21 個擬合中 19 個 κ = 0；m = 1 無 combining 的格式 σ > 1（吞吐量上限低於單執行緒）。
+  p = 8 平均誤差 10%（Amdahl 12%），p = 16（SMT）兩者約 35%。Gunther 2007（Springer, doi 10.1007/978-3-540-31010-5）已查證。
+- TOST（±1 點，事後選定，論文中明說）：FIX64 在 p = 1 的 1e6、1e7 與 p = 8 的 1e6 等價；1e4/1e5 區間比邊界寬。
+  Holm（12 個 8-thread 比較）：只剩 C(4,64) @ 1e4 顯著；先前寫的「1e5、1e6 亦顯著」改為「名目顯著、校正後不顯著」。
+- 深度分布（`depth_summary.py`）：先前 NOTES 的 54/33/11/0.6% 是手算、定義不一致；改用腳本定義
+  （D = 0 樹中第 D+1 層最熱節點的訪問比例，狀態中位數）：D = 3 → 30.9%、D = 4 → 1.3%；每迭代共享更新 1.01 → 0.25。
+- select() 讀取順序診斷資料移入 `results/raw/diag_select/`（onepass = 論文程式碼、twopass = 舊讀法），`diag_select.py` 產生摘要：
+  F64_CAS p = 8 快 25%、p = 1 慢 35%。論文附錄 B 說明。
+- 工作站 microbenchmark（22:35，負載 0.18 的主機）完成。250 ns work 在 1–4 threads 得到負的 overhead（spin 校準與量測迴圈不一致），
+  圖與文字只用 0 ns work 的工作站數據。
+- 工作站排程提前：scaling/perf 批次 23:00 開始（使用者同意提早）。
+- 工作站 top/uptime 快照含登入名稱：每次 rsync 後先跑 `scripts/scrub_ws.sh`（名稱由環境變數給，不寫進 repo）再 commit。
+- 頁數：Fig. 4（重試次數）與 Fig. 9（combining 參數）移到附錄；目前正文結束於第 10 頁中段，留約半頁給工作站小節。

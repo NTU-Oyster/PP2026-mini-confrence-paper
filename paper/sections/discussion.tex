@@ -4,13 +4,12 @@
 \paragraph{What the format buys}
 On x86 the format of the reward sum selects the synchronization protocol. \Fix is the only
 format we tested that gets a native lock-free update without changing decisions. Without
-contention it is slightly slower than \Fcas (ratio \V{ratio:m1:b1e6:p1:F64_CAS/FIX64} on one
-thread and \V{ratio:m64:b1e6:p4:F64_CAS/FIX64} with $m=64$ on 4 threads, from the scaling and
-rounding to an integer). Under heavy contention it is faster, up to
-\V{ratio:m1:b1e6:p16:F64_CAS/FIX64}$\times$ under SMT.
+contention it is slightly slower than \Fcas (ratio \V{rratio:m1:p1:F64_CAS/FIX64} on one
+thread, from the scaling and rounding to an integer). Under contention it is faster, up to
+\V{rratio:m1:p16:F64_CAS/FIX64}$\times$ under SMT.
 Narrower floating-point formats save memory that this workload does not need, and they pay
-for it in accuracy at large budgets. On this machine, a node smaller than 32 bytes was not
-faster. FP32 is safe only while the sums stay well below $2^{24}$ times the reward
+for it in accuracy at large budgets. A 24-byte node was slower than a 32-byte one unless it was aligned so that it never
+straddles two cache lines, and then it was equally fast. FP32 is safe only while the sums stay well below $2^{24}$ times the reward
 resolution. That bound depends on the budget, which makes FP32 a poor default for searches
 that may run longer. These conclusions are specific to x86, which has no atomic
 floating-point add. Arm's optional FEAT\_LSFE adds atomic floating-point in-memory
@@ -37,10 +36,11 @@ quantized, as in \Fix. The merging stays exact for the quantized terms, though t
 quantization itself rounds.
 
 \paragraph{Limitations}
-(1) All measurements come from one machine and at most 8 physical cores of one socket;
-cross-socket and many-core behaviour are untested, and we make no general claims.
-(2) We could not use hardware counters, so the cache-line explanations in
-\S\ref{sec:rq2} are inferences from timing and retry counts.
+(1) All measurements come from two machines with the same x86 processor; other
+microarchitectures, in particular ones with atomic floating-point adds, are untested, and we
+make no general claims. On the cluster, at most 8 physical cores were available.
+(2) Hardware counters were available only on the workstation, so the cache-line explanations
+for the 8-core runs rest on timing, retry counts and the microbenchmark.
 (3) Open-loop nodes keyed only by public actions make the tree small and hot. A
 closed-loop tree, keyed by information sets including public cards, would be much larger and
 less contended, and the balance between formats may differ.
@@ -65,14 +65,14 @@ other jobs may have shared the node; every comparison is therefore interleaved w
 
 We treated the numeric format of the node statistics as a design dimension of tree-parallel
 ISMCTS. On heads-up limit Hold'em, 64-bit fixed point with \texttt{fetch\_add} is the best
-format. It is as accurate as FP64 at every budget we tested, faster than a floating-point CAS
-loop under heavy contention, and a few percent slower without
+format. Its decisions never differed significantly from FP64, it is faster than a
+floating-point CAS loop under contention, and it is a few percent slower without
 contention. A per-node lock is the slowest choice, FP32 changes decisions at $10^7$
 iterations, and BF16 cannot hold a running sum. Exact integer sums also let a thread buffer
 its updates of the hottest nodes. This lifts a shared tree to
-\V{xsp:m1:b1e6:p8:PACK64_D4B64}$\times$ the sequential speed with one rollout per leaf, but
+\V{rsp:m1:p8:PACK64_D4B64}$\times$ the sequential speed with one rollout per leaf, but
 the delay costs as much decision quality as the extra iterations gain in equal time. The
 granularity of the work matters more than the format. With cheap iterations, root
 parallelization should be used. With expensive ones, a shared fixed-point tree gives the best
 decisions under short time limits. Future work includes adaptive publish intervals, virtual
-losses visible on buffered levels, closed-loop trees and multi-socket machines.
+losses visible on buffered levels, closed-loop trees and other architectures.

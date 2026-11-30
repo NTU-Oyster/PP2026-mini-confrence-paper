@@ -113,6 +113,23 @@ def main():
 
     if (SUMMARY / "ext_scaling.csv").exists():
         ext_values(v)
+    if (SUMMARY / "rerun_scaling.csv").exists():
+        rerun_values(v)
+        ratio_table()
+    if (SUMMARY / "ws_scaling.csv").exists():
+        ws_values(v)
+    if (SUMMARY / "select_order.csv").exists():
+        for r in rows("select_order.csv"):
+            k = f"{r['format']}:p{r['threads']}"
+            v["selr:" + k] = f2(r["ratio"])
+            v["selpct:" + k] = f"{abs(100 * (float(r['ratio']) - 1)):.0f}"
+            v["selstates"] = r["states"]
+    if (SUMMARY / "microbench.csv").exists():
+        for r in rows("microbench.csv"):
+            k = f"{r['machine']}:{r['op']}:w{r['work_ns']}:p{r['threads']}"
+            x = float(r["ns_per_update_med"])
+            v["mb:" + k] = f"{x:,.0f}".replace(",", "\\,")
+            v["mbf:" + k] = f2(r["fail_rate_med"])
 
     OUT.mkdir(parents=True, exist_ok=True)
     with open(OUT / "values.tex", "w") as f:
@@ -181,33 +198,172 @@ def ext_values(v):
         v["xpitp:" + k] = f"{float(r['rollouts_per_s_med']) * float(r['seconds']) / int(r['playouts']) / 8:,.0f}".replace(",", "\\,")
 
 
-def env_table():
-    path = sorted(glob.glob(str(ROOT / "results" / "env" / "env_*.txt")))[-1]
-    t = open(path).read()
+def rerun_values(v):
+    """Interleaved rerun (N = 1e6; every scheme of a (state, seed) in one process, random
+    order). Keys carry an r prefix and no budget: rsp:m1:p8:FIX64."""
+    for r in rows("rerun_scaling.csv"):
+        k = f"m{r['playouts']}:p{r['threads']}:{r['series']}"
+        v["rsp:" + k] = f2(r["speedup_med"])
+        v["rspq1:" + k] = f2(r["speedup_q1"])
+        v["rspq3:" + k] = f2(r["speedup_q3"])
+        v["rssp:" + k] = f2(r["self_speedup_med"])
+        v["reff:" + k] = pct(r["efficiency_med"], 0)
+        v["rretry:" + k] = f2(r["cas_retries_per_update"])
+        v["rlockw:" + k] = f2(r["lock_waits_per_update"])
+        v["rupi:" + k] = f"{float(r['updates_per_iteration']):.1f}"
+        v["rnspv:" + k] = f"{float(r['ns_per_visit_med']):.1f}"
+        v["ratom:" + k] = f"{float(r['atomics_per_iteration']):.1f}"
+        v["rruns:" + k] = r["runs"]
+    for r in rows("rerun_paired.csv"):
+        k = f"m{r['playouts']}:p{r['threads']}:{r['slower']}/{r['faster']}"
+        v["rratio:" + k] = f2(r["ratio"])
+        v["rratiolo:" + k] = f2(r["ratio_lo"])
+        v["rratiohi:" + k] = f2(r["ratio_hi"])
+    for r in rows("rerun_scaling_by_street.csv"):
+        v[f"rstsp:m{r['playouts']}:{r['series']}:s{r['street']}"] = f2(r["speedup_med"])
+    for r in rows("rerun_serial.csv"):
+        m = r["playouts"]
+        v[f"rsruns:m{m}"] = r["runs"]
+        v[f"riterns:m{m}"] = f"{1e9 * int(m) / float(r['rollouts_per_s_med']):.0f}"
+    usl_values(v, "rerun_", "u")
+    if (SUMMARY / "equivalence.csv").exists():
+        for r in rows("equivalence.csv"):
+            k = f"p{r['threads']}:b{B[r['budget']]}:{r['series']}"
+            v["eqlo:" + k] = pct(r["ci90_lo"])
+            v["eqhi:" + k] = pct(r["ci90_hi"])
+            v["eqok:" + k] = "yes" if r["equivalent"] == "1" else "no"
+        eq = rows("equivalence.csv")
+        for s in {r["series"] for r in eq}:
+            ok = [r for r in eq if r["series"] == s and r["equivalent"] == "1"]
+            v[f"eqn:{s}"] = str(len(ok))
+            v[f"eqof:{s}"] = str(sum(r["series"] == s for r in eq))
+    if (SUMMARY / "holm.csv").exists():
+        h = rows("holm.csv")
+        v["holmn"] = str(len(h))
+        v["holmsig"] = str(sum(r["significant_holm"] == "1" for r in h))
+        for r in h:
+            k = f"b{B[r['budget']]}:{r['series']}"
+            v["hp:" + k] = f"{float(r['p']):.3f}"
+            v["hph:" + k] = f"{float(r['p_holm']):.3f}"
+    if (SUMMARY / "depth.csv").exists():
+        for r in rows("depth.csv"):
+            d = r["depth"]
+            v[f"dshare:D{d}"] = pct(r["hot_share_med"])
+            v[f"dshareq3:D{d}"] = pct(r["hot_share_q3"], 0)
+            v[f"dupd:D{d}"] = f2(r["shared_updates_med"])
+            v[f"dtime:D{d}"] = f"{1000 * float(r['time_med_s']):.0f}"
+            v["dstates"] = r["states"]
 
-    def grab(pat):
-        m = re.search(pat, t, re.M)
+
+def usl_values(v, prefix, key):
+    """USL fits (fit_usl.py): sigma, kappa per (m, series) and the prediction errors."""
+    for r in rows(prefix + "usl.csv"):
+        k = f"m{r['playouts']}:{r['series']}"
+        v[f"{key}sig:{k}"] = f"{float(r['sigma']):.2g}"
+        v[f"{key}kap:{k}"] = f"{float(r['kappa']):.4f}"
+        pk = float(r["peak_threads"])
+        v[f"{key}peak:{k}"] = "--" if pk == float("inf") else f"{pk:.0f}"
+        t = f"{k}:p{r['target_threads']}"
+        v[f"{key}err:{t}"] = f"{100 * float(r['usl_rel_error']):+.0f}"
+        v[f"{key}aerr:{t}"] = f"{100 * float(r['amdahl_rel_error']):+.0f}"
+    allr = rows(prefix + "usl.csv")
+    v[f"{key}kapzero"] = str(sum(float(r["kappa"]) == 0 for r in allr
+                                  if r["target_threads"] == allr[0]["target_threads"]))
+    v[f"{key}fits"] = str(sum(r["target_threads"] == allr[0]["target_threads"] for r in allr))
+    for r in rows(prefix + "usl_error.csv"):
+        k = f"p{r['target_threads']}:{r['group']}:{r['model']}"
+        v[f"{key}mae:{k}"] = pct(r["mean_abs_rel_error"], 0)
+        v[f"{key}max:{k}"] = pct(r["max_abs_rel_error"], 0)
+
+
+def ws_values(v):
+    """Workstation runs (threads 1..36 on one socket, 72 over two)."""
+    for r in rows("ws_scaling.csv"):
+        k = f"m{r['playouts']}:p{r['threads']}:{r['series']}"
+        v["wsp:" + k] = f2(r["speedup_med"])
+        v["wssp:" + k] = f2(r["self_speedup_med"])
+        v["wruns:" + k] = r["runs"]
+    if (SUMMARY / "ws_paired.csv").exists():
+        for r in rows("ws_paired.csv"):
+            k = f"m{r['playouts']}:p{r['threads']}:{r['slower']}/{r['faster']}"
+            v["wratio:" + k] = f2(r["ratio"])
+            v["wratiolo:" + k] = f2(r["ratio_lo"])
+            v["wratiohi:" + k] = f2(r["ratio_hi"])
+    if (SUMMARY / "ws_usl.csv").exists():
+        usl_values(v, "ws_", "wu")
+
+
+RATIO_ROWS = [("F64_LOCK", "F64_CAS"), ("F64_CAS", "F32_CAS"), ("F64_CAS", "FIX64"),
+              ("F64_CAS", "PACK64_D4B64")]
+RNAME = {"F64_LOCK": "\\Flock", "F64_CAS": "\\Fcas", "F32_CAS": "\\Fthirtytwo",
+         "FIX64": "\\Fix", "PACK64_D4B64": "\\Fc{4}{64}"}
+
+
+def ratio_table():
+    """Table 3: paired time ratios from the interleaved rerun, every pair for m = 1, 8, 64."""
+    d = {(r["playouts"], r["threads"], r["slower"], r["faster"]): r
+         for r in rows("rerun_paired.csv")}
+    with open(OUT / "tab_ratios.tex", "w") as f:
+        f.write("% Generated by scripts/make_tex.py from results/summary/rerun_paired.csv\n")
+        f.write("\\begin{tabular}{@{}lll@{}}\n\\toprule\n"
+                " & 8 threads & 16 threads (SMT) \\\\\n\\midrule\n")
+        for a, b in RATIO_ROWS:
+            f.write(f"\\multicolumn{{3}}{{@{{}}l}}{{{RNAME[a]}\\,/\\,{RNAME[b]}}} \\\\\n")
+            for m in ("1", "8", "64"):
+                cells = []
+                for p in ("8", "16"):
+                    r = d[m, p, a, b]
+                    cells.append(f"{f2(r['ratio'])} [{f2(r['ratio_lo'])}, {f2(r['ratio_hi'])}]")
+                f.write(f"\\quad $m={m}$ & " + " & ".join(cells) + " \\\\\n")
+        f.write("\\bottomrule\n\\end{tabular}\n")
+
+
+def env_table():
+    """Table 1: the cluster node (latest results/env/env_*.txt) and the shared workstation
+    (results/env/workstation/env_ws.txt), one column each, no machine names."""
+    path = sorted(glob.glob(str(ROOT / "results" / "env" / "env_*.txt")))[-1]
+    wpath = ROOT / "results" / "env" / "workstation" / "env_ws.txt"
+    t = open(path).read()
+    w = open(wpath).read() if wpath.exists() else ""
+
+    def grab(pat, text=None):
+        m = re.search(pat, t if text is None else text, re.M)
         return m.group(1).strip() if m else "??"
+
+    def wgrab(pat):
+        return grab(pat, w)
     cpu = grab(r"^Model name:\s+(.*)$").replace("(R)", "").replace(" CPU", "")
+    wcpu = wgrab(r"^Model name:\s+(.*)$").replace("(R)", "").replace(" CPU", "")
+
+    def cores(g):
+        return (f"{g(r'^Socket.s.:\s+(.*)$')}$\\times${g(r'^Core.s. per socket:\s+(.*)$')} cores, "
+                f"{g(r'^Thread.s. per core:\s+(.*)$')}-way SMT")
     rowsx = [
-        ("CPU", f"2$\\times$ {cpu}"),
-        ("Cores", f"{grab(r'^Core.s. per socket:\s+(.*)$')} per socket, "
-                  f"{grab(r'^Thread.s. per core:\s+(.*)$')}-way SMT, "
-                  f"{grab(r'^NUMA node.s.:\s+(.*)$')} NUMA nodes"),
-        ("Allocation", f"8 cores of NUMA node 0 (CPUs {grab(r'^allowed cpus:\s+(.*)$')})"),
-        ("Caches", cache_line(grab)),
-        ("Memory", f"{grab(r'^Mem:\s+(\d+)')}\\,GiB"),
-        ("OS", f"Linux {grab(r'^kernel: Linux (\S+)').split('-')[0]}"),
-        ("Compiler", "GCC " + grab(r"^c\+\+ \(.*\) (\S+)$") +
-         ", \\texttt{-O3 -march=native -fopenmp -DNDEBUG}, C++17"),
-        ("Threads", "OpenMP, \\texttt{OMP\\_PROC\\_BIND=close}, \\texttt{OMP\\_PLACES=cores}"),
-        ("Scheduler", "Slurm, 16-CPU allocation per job (node shared with other jobs)"),
+        ("CPU", cpu.replace(" @", ","), wcpu.replace(" @", ",")),
+        ("Cores", cores(grab), cores(wgrab)),
+        ("Used", f"8 cores + SMT siblings of one socket (CPUs {grab(r'^allowed cpus:\s+(.*)$')})",
+         "1--36 cores of socket 0 (\\texttt{numactl}); 72 cores of both sockets"),
+        ("Caches", cache_line(grab), cache_line(wgrab)),
+        ("Memory", f"{grab(r'^Mem:\s+(\d+)')}\\,GiB", f"{wgrab(r'^Mem:\s+(\d+)')}\\,GiB"),
+        ("OS", f"Linux {grab(r'^kernel: Linux (\S+)').split('-')[0]}",
+         f"Linux {wgrab(r'^kernel: Linux (\S+)').split('-')[0]}"),
+        ("Compiler", "GCC " + grab(r"^c\+\+ \(.*\) (\S+)$"),
+         "GCC " + wgrab(r"^c\+\+ \(.*\) (\S+)")),
+        ("Access", "Slurm, 16 CPUs per job, node shared; no \\texttt{perf}",
+         "interactive, shared; \\texttt{perf} available"),
     ]
     with open(OUT / "tab_env.tex", "w") as f:
-        f.write("% Generated by scripts/make_tex.py from " + pathlib.Path(path).name + "\n")
-        f.write("\\begin{tabular}{@{}l>{\\raggedright\\arraybackslash}p{0.72\\columnwidth}@{}}\n\\toprule\n")
-        for a, b in rowsx:
-            f.write(f"{a} & {b} \\\\\n")
+        f.write("% Generated by scripts/make_tex.py from " + pathlib.Path(path).name +
+                " and workstation/env_ws.txt\n")
+        f.write("\\begin{tabular}{@{}l>{\\raggedright\\arraybackslash}p{0.39\\columnwidth}"
+                ">{\\raggedright\\arraybackslash}p{0.39\\columnwidth}@{}}\n\\toprule\n"
+                " & Cluster node & Workstation \\\\\n\\midrule\n")
+        for a_, b_, c_ in rowsx:
+            f.write(f"{a_} & {b_} & {c_} \\\\\n")
+        f.write("\\midrule\n\\multicolumn{3}{@{}p{0.97\\columnwidth}@{}}{\\raggedright Both: "
+                "\\texttt{-O3 -march=native -fopenmp -DNDEBUG}, C++17; OpenMP with "
+                "\\texttt{OMP\\_PLACES=cores} and \\texttt{OMP\\_PROC\\_BIND=close} "
+                "(\\texttt{spread} for 72 threads).} \\\\\n")
         f.write("\\bottomrule\n\\end{tabular}\n")
 
 
@@ -217,8 +373,9 @@ def cache_line(grab):
         m = re.match(r"([\d.]+) (KiB|MiB) \((\d+) instances\)", grab(rf"^{level} cache:\s+(.*)$"))
         kib = float(m.group(1)) * (1024 if m.group(2) == "MiB" else 1) / int(m.group(3))
         return f"{kib:.0f}\\,KiB" if kib < 1024 else f"{kib / 1024:.2f}\\,MiB"
-    l3 = re.match(r"([\d.]+) MiB", grab(r"^L3 cache:\s+(.*)$")).group(1)
-    return f"L1d {per('L1d')}, L2 {per('L2')} per core; L3 {l3}\\,MiB total"
+    m = re.match(r"([\d.]+) MiB \((\d+) instances\)", grab(r"^L3 cache:\s+(.*)$"))
+    return (f"L1d {per('L1d')}, L2 {per('L2')} per core; "
+            f"L3 {float(m.group(1)) / int(m.group(2)):g}\\,MiB per socket")
 
 
 MACRO = {"F64_LOCK": "\\Flock", "F64_CAS": "\\Fcas", "F32_CAS": "\\Fthirtytwo",
@@ -243,6 +400,10 @@ def format_table():
         for s, a, b, c in spec:
             f.write(f"{MACRO[s]} & {a} & {b} & {c} & "
                     f"{size[s]}\\,B \\\\\n")
+            if s == "F32_CAS" and (SUMMARY / "rerun_scaling.csv").exists():
+                a32 = {r["series"]: r["bytes_per_node"] for r in rows("rerun_scaling.csv")}
+                f.write(f"\\Fthirtytwo, aligned & \\texttt{{float}} & CAS loop & $2^{{-24}}$ relative & "
+                        f"{a32['F32_CAS_A32']}\\,B \\\\\n")
         if (SUMMARY / "ext_scaling.csv").exists():
             pk = {r["series"]: r["bytes_per_node"] for r in rows("ext_scaling.csv")}["PACK64"]
             f.write("\\midrule\n\\Fpack & \\texttt{uint64}, fused & \\texttt{fetch\\_add} "

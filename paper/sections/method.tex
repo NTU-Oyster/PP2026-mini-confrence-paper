@@ -34,8 +34,8 @@ all writes.
 \paragraph{Rollouts per leaf ($m$)}
 We run each experiment with $m\in\{1,8,64\}$; $m=1$ is standard ISMCTS. The budget is a
 number of iterations, so $m$ does not change the number of tree updates. It only lengthens
-the private work between them: a sequential iteration takes \V{iterns:m1:b1e6}\,ns,
-\V{iterns:m8:b1e6}\,ns and \V{iterns:m64:b1e6}\,ns for $m=1,8,64$. It thus sets the
+the private work between them: a sequential iteration takes \V{riterns:m1}\,ns,
+\V{riterns:m8}\,ns and \V{riterns:m64}\,ns for $m=1,8,64$. It thus sets the
 contention on the hot nodes. Throughput is reported in rollouts per second (iterations
 $\times m$ per second).
 
@@ -174,7 +174,8 @@ A new child is published by a CAS on the parent's child index. A thread that los
 uses the winner's node and reuses its own on the next expansion. Nodes come from one
 zero-initialized pool; each thread claims blocks of 64 nodes with one \texttt{fetch\_add}
 on a counter in its own cache line, so expansions never take a lock. Nodes are packed (8-byte
-alignment). In a small diagnostic run (8 states), padding every node to 64 bytes changed
+alignment); a variant of \Fthirtytwo aligns its nodes to 32 bytes, so that no node straddles
+two cache lines. In a small diagnostic run (8 states), padding every node to 64 bytes changed
 the one-rollout self-speedup on 8 threads only slightly, so false sharing is not the main
 cost.
 

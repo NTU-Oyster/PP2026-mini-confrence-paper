@@ -1,53 +1,11 @@
 #!/usr/bin/env python3
-"""Figures 8-9 (extension): fused word and write combining.
-Fig. 8: speedup against threads; Fig. 9: sensitivity to the combining depth D and interval B."""
+"""Figure 9 (extension): sensitivity to the combining depth D and interval B.
+(The speedup of PACK64 and write combining against threads is now part of Fig. 2.)"""
 import csv
 
 from common import COLOR, MARK, NAME, SUMMARY, save, style
 
 plt = style()
-PS = [1, 2, 4, 8, 16]
-MS = ["1", "8", "64"]
-BUDGET = "1000000"
-ext = list(csv.DictReader(open(SUMMARY / "ext_scaling.csv")))
-main = list(csv.DictReader(open(SUMMARY / "scaling.csv")))
-LINES = ["F64_CAS", "FIX64", "PACK64", "PACK64_D2B16", "PACK64_D4B64"]
-
-
-def pick(rows, m, s):
-    return {int(x["threads"]): x for x in rows
-            if x["playouts"] == m and x["series"] == s and x["budget"] == BUDGET}
-
-
-fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.2), sharey=True)
-for ax, m in zip(axes, MS):
-    ax.set_xscale("log", base=2)
-    ax.set_xticks(PS, PS)
-    ax.set_xlabel("Threads (8 cores; 16 uses SMT)")
-    ax.set_title(f"m = {m} rollout{'s' if m != '1' else ''} per leaf")
-    ax.plot(PS[:4], PS[:4], color="#555555", lw=0.8, ls=":", label="Ideal")
-    # Root parallelization from the main runs, for reference (dashed).
-    r = pick(main, m, "root")
-    x = [p for p in PS if p in r]
-    ax.plot(x, [float(r[p]["speedup_med"]) for p in x], color=COLOR["root"], ls="--", lw=1.0,
-            marker=MARK["root"], label=NAME["root"] + " (main runs)")
-    for s in LINES:
-        r = pick(ext, m, s)
-        x = [p for p in PS if p in r]
-        if not x:
-            continue
-        ax.plot(x, [float(r[p]["speedup_med"]) for p in x], color=COLOR[s], marker=MARK[s],
-                label=NAME[s])
-        ax.fill_between(x, [float(r[p]["speedup_q1"]) for p in x],
-                        [float(r[p]["speedup_q3"]) for p in x], color=COLOR[s], alpha=0.12, lw=0)
-    ax.set_yscale("log", base=2)
-    ticks = [0.25, 0.5, 1, 2, 4, 8, 16]
-    ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
-axes[0].set_ylabel("Speedup over sequential")
-h, l = axes[0].get_legend_handles_labels()
-fig.legend(h, l, loc="outside upper center", ncol=4, frameon=False)
-save(fig, "fig8_pack")
-
 # Fig. 9: sweep. Left: speedup against D (B = 64); middle: against B (D = 4);
 # right: agreement minus F64-CAS at N = 1e5, 8 threads, with 95% intervals.
 sw = list(csv.DictReader(open(SUMMARY / "ext_sweep_scaling.csv")))

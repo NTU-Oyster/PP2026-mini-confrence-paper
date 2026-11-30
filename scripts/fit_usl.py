@@ -102,7 +102,7 @@ def main():
         ax.set_title(f"m = {m} rollout{'s' if m != '1' else ''} per leaf")
     axes[0][0].set_ylabel("Self-speedup")
     h, l = axes[0][0].get_legend_handles_labels()
-    fig.legend(h, l, loc="outside upper center", ncol=7, frameon=False)
+    fig.legend(h, l, loc="outside upper center", ncol=4, frameon=False)
     save(fig, fig_name)
 
 

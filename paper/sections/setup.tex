@@ -2,17 +2,20 @@
 \label{sec:setup}
 
 \paragraph{Platform}
-Table~\ref{tab:env} lists the machine. Every job ran on the same node of a shared Slurm
-cluster with a 16-CPU allocation: 8 physical cores and their SMT siblings, all on one socket.
-OpenMP threads are bound with \texttt{OMP\_PROC\_BIND=close} and \texttt{OMP\_PLACES=cores},
-so $p\le8$ uses one thread per physical core and $p=16$ uses both hardware threads of each
-core. Other users' jobs could run on the remaining cores of the node, so we logged the load
-average before and after each block of runs and found no outliers. Hardware performance
-counters were not available to unprivileged users (\texttt{perf\_event\_paranoid}$\,=4$).
+Table~\ref{tab:env} lists the two machines. Both have the same processor. The main runs use
+one node of a shared Slurm cluster with a 16-CPU allocation: 8 physical cores and their SMT
+siblings on one socket. With \texttt{OMP\_PROC\_BIND=close} and \texttt{OMP\_PLACES=cores},
+$p\le8$ uses one thread per physical core and $p=16$ uses both hardware threads of each
+core. Exclusive nodes could not be reserved, so other jobs may have run on the remaining
+cores; we logged the load before and after each block of runs. Hardware counters are not
+available there. A shared two-socket workstation extends the scaling to 72 physical cores
+(\S\ref{sec:ws}) and provides hardware counters. There, $p\le36$ is bound to the cores and
+memory of socket 0 and $p=72$ spreads one thread per core over both sockets. We ran only when
+the machine was otherwise lightly loaded and recorded its load before and after every batch.
 
 \begin{table}[t]
 \caption{Hardware and software environment (from \texttt{lscpu} and the build log, recorded
-  by every job).}
+  with every batch). Both machines were shared with other users.}
 \label{tab:env}
 \small
 \input{generated/tab_env}
@@ -24,16 +27,25 @@ hole cards and board and a random non-folding betting history. All experiments u
 states.
 
 \paragraph{Scaling (RQ1, RQ2)}
-We run 100 states $\times$ 5 seeds for every combination of scheme and format,
-$p\in\{1,2,4,8,16\}$, $m\in\{1,8,64\}$ and budgets $N\in\{10^5,10^6\}$ iterations (strong
-scaling). The sequential baseline runs on the same state and seed. Speedup is the sequential
-time divided by the parallel time of the same run; we report the median and interquartile
-range over the 500 runs. Timing covers the search only, including thread start-up. Because
-formats and schemes can follow different paths (\Fbf takes \V{upi:m1:b1e6:p1:BF16_CAS}
-reward updates per iteration against \V{upi:m1:b1e6:p1:F64_CAS} for \Fcas), we also report
-the wall time per node visit. For pairwise comparisons between formats we use the
-geometric mean of the per-run time ratio. Its 95\% confidence interval comes from a
-bootstrap over states.
+We run 100 states $\times$ 5 seeds with $N=10^6$ iterations (strong scaling),
+$p\in\{1,2,4,8,16\}$ and $m\in\{1,8,64\}$ for the sequential search, \Flock, \Fcas, \Fthirtytwo,
+\Fix, \Fpack, \Fc{2}{16}, \Fc{4}{64} and root parallelization. \emph{All of these
+comparisons run interleaved in one job}: for each (state, seed) one process executes every
+(scheme, $p$) configuration in a random order, so slow drifts in machine load affect all
+schemes alike. Speedup is the sequential time of the same state and seed divided by the
+parallel time; we report the median and interquartile range over the 500 runs. Timing covers
+the search only, including thread start-up. Because schemes can walk paths of different
+length, we also report the wall time per node visit. Pairwise comparisons use the geometric
+mean of the per-run time ratio with a 95\% bootstrap interval over states. \Fbf and PIMC
+come from an earlier, separate set of runs with the same protocol, so we quote them only
+against their own sequential baseline from those runs.
+
+\paragraph{Microbenchmark (RQ2)}
+To separate the cost of the update from the search, $p$ threads repeatedly update one shared
+cache line with a lock, a \texttt{double} or \texttt{float} CAS loop, one
+\texttt{fetch\_add}, or two \texttt{fetch\_add}s on the same line, separated by 0--1500\,ns
+of private work, and we report the time per update beyond that work (median of 5
+repetitions).
 
 \paragraph{Decision quality (RQ3)}
 The reference action for each state is the majority action of three \Fcas runs with
@@ -51,14 +63,12 @@ difference with a 95\% bootstrap interval over states.
 For the speed--quality trade-off, every scheme gets the same wall-clock limit (1, 10 or
 100\,ms) on 8 threads, for $m\in\{1,8,64\}$, on all 1000 states with one seed.
 
-\paragraph{Extension runs (RQ5)}
-The extension repeats these protocols for the designs of \S\ref{sec:pack} in separate jobs.
-Scaling compares \Fcas, \Fix, \Fpack, \Fc{2}{16} and \Fc{4}{64} with the same states,
-seeds and budgets as above. A sweep varies $D\in\{1,2,3,4,6,\text{all}\}$ at $B=64$ and
-$B\in\{1,4,16,256\}$ at $D=4$ on 50 states $\times$ 2 seeds with 8 and 16 threads. Quality
-uses the same reference and metric. \Fcas is rerun in the same jobs as the paired baseline
-with 8 threads; with one thread the search is deterministic, so \Fpack is paired with the
-\Fcas runs of the main study. The equal-time runs add \Fix and root parallelization.
+\paragraph{Combining parameters and quality (RQ5)}
+A sweep varies $D\in\{1,2,3,4,6,\text{all}\}$ at $B=64$ and $B\in\{1,4,16,256\}$ at $D=4$ on
+50 states $\times$ 2 seeds with 8 and 16 threads. Quality of \Fpack and write combining uses
+the same reference and metric as RQ3, with \Fcas rerun in the same jobs as the paired baseline
+on 8 threads; with one thread the search is deterministic, so \Fpack is paired with the \Fcas
+runs above. The equal-time runs add \Fix and root parallelization.
 
 \paragraph{Sanity check}
 Duplicate matches (each deal played twice with seats swapped, \V{pairs} pairs) against a

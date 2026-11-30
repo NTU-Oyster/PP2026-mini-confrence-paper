@@ -20,5 +20,5 @@ run "scripts/run_ws.sh 1 0 3 50"
 sleep 600; run "scripts/run_ws_perf.sh 1 10"
 sleep 600; run "scripts/run_ws.sh 64 0 3 50"
 sleep 600; run "scripts/run_ws.sh 8 0 3 50"
-timeout 30 ssh -o BatchMode=yes "$WS_USER@$best" 'pgrep -u $(id -u) -a main_bench || echo none-left'
+timeout 30 ssh -o BatchMode=yes "$WS_USER@$best" 'pgrep -u $(id -u) -af "[m]ain_bench" || echo none-left'
 echo "$(date +%F_%T) night done on $best"
