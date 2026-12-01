@@ -64,7 +64,7 @@ def p8_quality(kind="main"):
 
 def timed(kind="main"):
     if V2:
-        rows = load(V2DIR + "/timed/t*.csv")
+        rows = load(V2DIR + "/timed/t0*.csv")  # not trial_t*
         return only(rows, SERIES if kind == "main" else ["FIX64", "PACK64", "PACK64_D2B16",
                                                          "PACK64_D4B64", "root"])
     return load("quality/t*.csv") if kind == "main" else load("ext/quality/t*.csv")

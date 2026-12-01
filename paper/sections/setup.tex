@@ -62,7 +62,8 @@ difference with a 95\% bootstrap interval over states.
 
 \paragraph{Equal time}
 For the speed--quality trade-off, every scheme gets the same wall-clock limit (1, 10 or
-100\,ms) on 8 threads, for $m\in\{1,8,64\}$, on all 1000 states with one seed.
+100\,ms) on 8 threads, for $m\in\{1,8,64\}$, on all 1000 states with \V{htseeds} seeds;
+differences are bootstrapped over states (seeds averaged per state) and Holm-corrected.
 
 \paragraph{Combining parameters and quality (RQ5)}
 A sweep varies $D\in\{1,2,3,4,6,\text{all}\}$ at $B=64$ and $B\in\{1,4,16,256\}$ at $D=4$ on

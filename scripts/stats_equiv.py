@@ -6,25 +6,29 @@
    +-MARGIN. The margin (1 point) was chosen AFTER the first analysis, not pre-registered.
 2. Holm correction of the 12 eight-thread comparisons of the extension (PACK64, PACK64+C(2,16),
    PACK64+C(4,64) against F64_CAS at N = 1e4..1e7). Two-sided bootstrap p-values.
+3. Equal time (revision 3): Holm correction within two families of 18 paired comparisons,
+   (deadline 1/10/100 ms) x (m 1/8/64): "sec53" FIX64 and F64_CAS against root
+   parallelization, "sec55" PACK64+C(2,16) and PACK64+C(4,64) against FIX64. Per state the
+   agreement is averaged over its seeds; states are resampled.
 
-Writes results/summary/equivalence.csv and results/summary/holm.csv.
+Writes results/summary/equivalence.csv, holm.csv and holm_time.csv.
 """
 import collections
 
 import numpy as np
 
 from analyze import per_state_table, reference
-from common import load, p8_quality, write_csv
+from common import load, p8_quality, timed, write_csv
 
 MARGIN = 0.01
 B = 20000
 
 
-def paired_diffs(rows, ref, f, base="F64_CAS"):
+def paired_diffs(rows, ref, f, base="F64_CAS", by=("threads", "budget")):
     """{(threads, budget): per-state mean agreement difference f - base}."""
     groups = collections.defaultdict(list)
     for r in rows:
-        groups[r["threads"], r["budget"]].append(r)
+        groups[tuple(r[k] for k in by)].append(r)
     out = {}
     for key, g in groups.items():
         t = per_state_table(g, ref)
@@ -66,9 +70,40 @@ def main():
     for f in ("PACK64", "PACK64_D2B16", "PACK64_D4B64"):
         for (p, b), d in paired_diffs(p8_quality("ext"), ref, f).items():
             m = boot_means(d, rng)
-            # Two-sided percentile-bootstrap p-value for "mean difference = 0".
-            pv = min(1.0, 2 * min((m <= 0).mean(), (m >= 0).mean()) + 1 / B)
-            tests.append(dict(series=f, threads=p, budget=b, states=len(d), diff=d.mean(), p=pv))
+            tests.append(dict(series=f, threads=p, budget=b, states=len(d), diff=d.mean(),
+                              p=pvalue(m)))
+    holm(tests)
+    tests.sort(key=lambda x: (x["series"], int(x["budget"])))
+    write_csv("holm.csv", tests)
+
+    rows = timed("main") + [r for r in timed("ext") if r["format"].startswith("PACK64_D")]
+    out = []
+    for fam, base, fs in (("sec53", "root", ("FIX64", "F64_CAS")),
+                          ("sec55", "FIX64", ("PACK64_D2B16", "PACK64_D4B64"))):
+        tests = []
+        for f in fs:
+            for (t, mm), d in paired_diffs(rows, ref, f, base, ("seconds_limit", "playouts")).items():
+                m = boot_means(d, rng)
+                lo, hi = np.percentile(m, [2.5, 97.5])
+                seeds = len({r["seed"] for r in rows if r["format"] == f})
+                tests.append(dict(family=fam, series=f, base=base, seconds=t, playouts=mm,
+                                  states=len(d), seeds=seeds, diff=d.mean(), ci95_lo=lo,
+                                  ci95_hi=hi, p=pvalue(m)))
+        holm(tests)
+        out += sorted(tests, key=lambda x: (x["series"], float(x["seconds"]), int(x["playouts"])))
+    write_csv("holm_time.csv", out)
+    for t in out:
+        print(f"{t['family']} {t['series']:13s}-{t['base']:5s} {t['seconds']:>5s}s m{t['playouts']:>2s} "
+              f"{100 * t['diff']:+5.1f} [{100 * t['ci95_lo']:+5.1f},{100 * t['ci95_hi']:+5.1f}] "
+              f"p={t['p']:.4f} holm={t['p_holm']:.4f} {'*' if t['significant_holm'] else ''}")
+
+
+def pvalue(m):
+    """Two-sided percentile-bootstrap p-value for "mean difference = 0"."""
+    return min(1.0, 2 * min((m <= 0).mean(), (m >= 0).mean()) + 1 / B)
+
+
+def holm(tests):
     tests.sort(key=lambda x: x["p"])
     k = len(tests)
     running = 0.0
@@ -76,8 +111,6 @@ def main():
         running = max(running, min(1.0, (k - i) * t["p"]))  # Holm step-down, monotone
         t["p_holm"] = running
         t["significant_holm"] = int(running < 0.05)
-    tests.sort(key=lambda x: (x["series"], int(x["budget"])))
-    write_csv("holm.csv", tests)
 
 
 if __name__ == "__main__":

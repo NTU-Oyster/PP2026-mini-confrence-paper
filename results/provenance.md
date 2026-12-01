@@ -40,9 +40,9 @@ Figure and table numbers refer to the submitted PDF (2026-12-01 build).
 | RQ4 USL (Fig. 9, `u…`) | `summary/rerun_scaling.csv` | rerun build | after | derived |
 | §5.3 noise floor, FIX64/FP32/BF16 at p = 1, Fig. 3 left, reference actions, TOST at p = 1 | `raw/quality/p1_*`, `raw/quality/ref_*` | ≤ b2be13b | **before**, values unaffected | `rerun_v2/check`: 3750 runs (N = 1e5, 250 states × 3 seeds, 5 formats) identical in every column but wall time (`chkrows`, `chkdiff` = 0) |
 | §5.3 p = 8 (Fig. 3 right, "Parallel nondeterminism", FP32 at 1e7 with 8 threads), TOST at p = 8 | `rerun_v2/quality/p8_*` | same executable | after | rerun_v2 |
-| §5.3 / Fig. 4 equal time (`prps`, `pag`, `pdr`) | `rerun_v2/timed` → `summary/pareto.csv` | same executable | after | rerun_v2 |
+| §5.3 / Fig. 4 equal time (`prps`, `pag`, `pdr`), Holm (`htn`, `htsig`, `htpos`, `htneg`, `hth`) | `rerun_v2/timed` (seeds 0–2) → `summary/pareto.csv`, `summary/holm_time.csv` | same executable | after | rerun_v2 |
 | §5.5 quality per iteration, Holm (`xagd`, `hph`, `holmsig`) | `rerun_v2/quality/p8_*` (+ PACK64 p = 1 from `raw/ext/quality/p1_*`, checked bit-for-bit) | same executable | after | rerun_v2 |
-| §5.5 equal time (`xprps`, `xpdf`, `xpdr`, `xpitp`) | `rerun_v2/timed` → `summary/ext_pareto.csv` | same executable | after | rerun_v2 |
+| §5.5 equal time (`xprps`, `xpdf`, `xpdr`, `xpitp`), Holm | `rerun_v2/timed` (seeds 0–2) → `summary/ext_pareto.csv`, `summary/holm_time.csv` | same executable | after | rerun_v2 |
 | §5.5 packing/combining speed (`ratom`, `rratio …PACK64…`) | rerun | rerun build | after | build time |
 | Fig. 11 D/B sweep (`swsp`, `swagd`) | `rerun_v2/sweep` | same executable | after | rerun_v2 |
 | §5.6 cluster clock (`clkghz:cluster…`) | `rerun_v2/clock` → `summary/clock.csv` | same executable | after | rerun_v2 |
@@ -68,3 +68,6 @@ Same executable as Fig. 2 (cluster `build/`, not rebuilt), one Slurm chain on on
 5. BF16-CAS and PIMC scaling, interleaved with serial and F64-CAS (F64-CAS within 2 % of the
    main rerun).
 6. Root-parallel clock check (/proc/cpuinfo sampling, `/usr/bin/time -v`).
+7. Equal-time seeds 1 and 2 (`worklist.py v2seeds`, 72 shards, 12-01 17:48–19:40 +0800, 0 failures),
+   same executable and settings as seed 0; files `timed/t{t}_m{m}_s{seed}_b{b}.csv`. The analysis
+   averages the seeds per state and bootstraps over states; `trial_t*.csv` (4-state trial) is excluded.

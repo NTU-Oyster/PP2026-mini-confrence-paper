@@ -49,12 +49,14 @@ goal~\cite{zinkevich2007cfr,bowling2015solved,brown2018libratus,brown2019pluribu
   synchronization-free baselines and per-thread contention counters (\S\ref{sec:method}).
 \item Interleaved strong-scaling measurements on 8 cores of one socket and up to 72 cores on
   two sockets, a contended-update microbenchmark and hardware counters (RQ1, RQ2). On x86 the
-  ordering lock $>$ CAS $>$ \texttt{fetch\_add} holds, but it matters only when the
-  iterations are cheap.
+  ordering lock $>$ CAS $>$ \texttt{fetch\_add} holds. On 8 physical cores the gap shrinks as
+  iterations become more expensive; under SMT and on 72 cores it persists even with 64
+  rollouts per leaf.
 \item A paired, equivalence-tested comparison of decision quality against a high-budget
   reference and the FP64 noise floor (RQ3): fixed point never differs significantly from FP64
-  and is equivalent within one point from $10^6$ iterations on; FP32 loses accuracy at $10^7$
-  iterations and BF16 at every budget.
+  and is equivalent within one point at $10^6$ and $10^7$ iterations with one thread and at
+  $10^6$ with 8 threads; with one thread FP32 loses accuracy at $10^7$ iterations, and BF16
+  loses it at every budget.
 \item A Universal Scalability Law fit on 1--4 threads, tested at 8 and 16 threads and on the
   larger machine (RQ4).
 \item Two designs that rely on exact integer sums (RQ5, \S\ref{sec:pack}): one 64-bit word

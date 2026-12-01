@@ -53,6 +53,7 @@ until all are done.
 ```sh
 scripts/gen_states.py                        # results/states.txt (already included; seed 2026)
 sbatch scripts/queue.sbatch all              # or: scaling | quality | match
+# second rerun (results/rerun_v2): lists v2 and v2seeds (equal time, seeds 1-2)
 ```
 
 `queue.sbatch` requests 16 CPUs (8 cores with SMT), 16 GB and 60 minutes, records the

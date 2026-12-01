@@ -293,3 +293,22 @@
   使用率 ~1.0；speedup 7.09/7.35。→ 工作站 4.32× 的主因是負載升高時降頻（turbo），叢集配置不降頻。寫入 §5.6 與 Limitations (9)。
 - 附錄 B 改寫：計時結果與多執行緒品質全部是最終版程式；p=1 品質、參考答案、對打是第一版，但 3750 筆逐位元相同（`chkrows`/`chkdiff`）。
 - 摘要縮為 5 個關鍵數字（8 核與 72 核的 FIX64/CAS 比、FP32 1e7、root 8 核 speedup、combining speedup），270 字（原 290）。
+
+## 2026-12-01 晚：第三輪修訂（等時間 3 seeds + Holm）
+
+- 等時間補 seed 1、2（`worklist.py v2seeds`，72 分片，同一執行檔與設定，所有方案交錯；job 167112，
+  12-01 17:48–19:40 CST，0 失敗），檔名 `rerun_v2/timed/t{t}_m{m}_s{seed}_b{b}.csv`。
+- 修正：`common.timed()` 的 glob `t*.csv` 也吃到試跑檔 `trial_t*.csv`（狀態 0–3 重複），改為 `t0*.csv`。
+- 分析：每個狀態先平均 3 個 seed，再對狀態 bootstrap 配對差（B = 20000，雙尾百分位 p 值），
+  兩組 Holm（`summary/holm_time.csv`）：§5.3 = FIX64、F64-CAS 對 root × 9 格（18）；§5.5 = C(2,16)、C(4,64) 對 FIX64 × 9 格（18）。
+- 結果與結論：
+  - §5.3：12/18 顯著，10 個 root 較好（m=1 全部；m=8 的 10、100 ms），2 個共用樹較好：m=64、1 ms
+    FIX64 +6.2 [4.3, 8.1]、F64-CAS +5.0 [2.9, 7.0]（單 seed 時 F64-CAS +2.9 校正後不顯著，現在顯著）。
+    m=64 10 ms FIX64 +1.9 [0.3, 3.4] 未校正區間不含 0，但 Holm 後 p=0.09 → 不顯著；100 ms 無差異。
+    **結論「共用樹只在迭代昂貴且期限短時勝出」不變，且更穩固**（兩種格式都顯著）。
+  - §5.5：4/18 顯著，全部為負（C(2,16) 與 C(4,64) 的 m=64 1 ms；C(4,64) 的 m=8 1 ms、m=64 10 ms）；
+    單 seed 時唯一的正區間（C(2,16) m=8 100 ms +1.6）在 3 seeds 下為 +0.7 [−0.1, 1.5]，不顯著。
+    **結論「合併在等時間不划算」不變。**
+- 論文：§5.3、§5.5 改用 Holm 結果（`htn`/`htsig`/`htpos`/`htneg`/`hth` 巨集），setup 與 Fig. 4 說明改 3 seeds，
+  Limitations (6) 刪除 "the equal-time runs one seed"；Discussion 加 "significantly"；為維持 10 頁精簡 Discussion 數句。
+  Intro 貢獻 2/3、RQ3、摘要與結論的 FP32 敘述依第三輪指示改寫（1 thread 才在 1e7 失準；8 threads 只在 1e6 等價）。

@@ -7,8 +7,8 @@ heads-up limit Texas Hold'em, comparing five formats with root parallelization o
 one socket and up to 72 cores of two sockets, with all schemes run interleaved. Fixed point is
 \V{rratio:m1:p8:F64_CAS/FIX64}$\times$ faster than the CAS loop on 8 cores and
 \V{wratio:m1:p72:F64_CAS/FIX64}$\times$ on 72, and its decisions never differ significantly
-from 64-bit floating point; FP32 loses accuracy at $10^7$ iterations and bfloat16 at every
-budget. The betting tree is tiny and hot: with one rollout per leaf, every format is slower
+from 64-bit floating point; single-threaded FP32 loses accuracy at $10^7$ iterations, and
+bfloat16 at every budget. The betting tree is tiny and hot: with one rollout per leaf, every format is slower
 than the sequential search, while root parallelization reaches
 \V{rsp:m1:p8:root}$\times$ on 8 cores. Because poker rewards are whole chips, integer sums are
 exact. This lets us pack the visit count and the sum into one word and let each thread combine

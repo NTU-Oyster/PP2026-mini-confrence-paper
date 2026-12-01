@@ -230,8 +230,22 @@ def clock():
                     f"--threads {p} --schemes {s} {UCB}")
 
 
+def v2seeds():
+    """Equal time, seeds 1 and 2 (revision 3): same executable and settings as the seed-0
+    files of v2(); one shard per (deadline, m, seed, 250 states)."""
+    for seed in (1, 2):
+        for m in (1, 8, 64):
+            for t in (0.001, 0.01, 0.1):
+                for b in range(0, 1000, 250):
+                    yield max(30, int(250 * 10 * t * 1.4)), \
+                        f"{V2}/timed/t{t}_m{m}_s{seed}_b{b}.csv", (
+                        f"./build/main_quality --begin {b} --end {b + 250} --threads 8 "
+                        f"--formats {QALL} --budgets 1 --seconds {t} --playouts {m} "
+                        f"--seed-begin {seed} --seed-end {seed + 1} {UCB}")
+
+
 LISTS = {"scaling": scaling, "quality": quality, "match": match, "ext": ext, "rerun": rerun,
-         "v2": v2, "v2trial": lambda: v2(trial=True),
+         "v2": v2, "v2seeds": v2seeds, "v2trial": lambda: v2(trial=True),
          "clock": clock, "v2all": lambda: __import__("itertools").chain(
              v2(), clock())}
 which = sys.argv[1] if len(sys.argv) > 1 else "all"

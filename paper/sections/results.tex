@@ -112,9 +112,9 @@ smaller node buys nothing because the tree fits in L2.
 \subsection{RQ3: Decision quality}
 \label{sec:rq3}
 
-\textbf{\Fix never differs significantly from FP64 and is equivalent within one point from
-$10^6$ iterations on. \Fthirtytwo starts to lose accuracy at $10^7$ iterations. \Fbf is
-unusable.} Figure~\ref{fig:agreement} shows agreement with the reference action.
+\textbf{\Fix never differs significantly from FP64 and is equivalent within one point at
+$10^6$ and $10^7$ iterations with one thread and at $10^6$ with 8 threads. With one thread
+\Fthirtytwo starts to lose accuracy at $10^7$ iterations. \Fbf is unusable.} Figure~\ref{fig:agreement} shows agreement with the reference action.
 
 \paragraph{Noise floor}
 \Fcas itself agrees with the reference on \V{ag:p1:b1e4:F64_CAS}\%, \V{ag:p1:b1e5:F64_CAS}\%,
@@ -161,21 +161,23 @@ fusion~\cite{frank1998search,long2010pimc} this measures its distance from ISMCT
 \centering
 \includegraphics[width=\textwidth]{fig6_pareto}
 \caption{Speed versus quality at equal wall time: 10\,ms per decision on 8 threads, 1000
-  states, one seed. $x$: median rollouts per second; $y$: agreement with the reference.}
+  states, \V{htseeds} seeds. $x$: median rollouts per second; $y$: agreement with the reference.}
 \label{fig:pareto}
 \end{figure*}
 
 \paragraph{Equal time}
 Figure~\ref{fig:pareto} gives every scheme the same 10\,ms. With $m=1$, root parallelization
 dominates: \V{prps:t10ms:m1:root}\,M rollouts/s and \V{pag:t10ms:m1:root}\% agreement, against
-about \V{prps:t10ms:m1:FIX64}\,M and \V{pag:t10ms:m1:FIX64}\% for \Fix. With $m=64$ it performs
-more rollouts but no longer leads: \Fix differs from it by +\V{pdr:t10ms:m64:FIX64} points
-[\V{pdrlo:t10ms:m64:FIX64}, \V{pdrhi:t10ms:m64:FIX64}] at 10\,ms and \V{pdr:t100ms:m64:FIX64}
-[\V{pdrlo:t100ms:m64:FIX64}, \V{pdrhi:t100ms:m64:FIX64}] at 100\,ms, and wins clearly only at
-1\,ms (+\V{pdr:t1ms:m64:FIX64} [\V{pdrlo:t1ms:m64:FIX64}, \V{pdrhi:t1ms:m64:FIX64}]; \Fcas
-+\V{pdr:t1ms:m64:F64_CAS}), where each of the 8 private trees gets too few iterations to
-resolve the decision. A shared tree pays off in quality only when iterations are expensive and
-scarce.
+about \V{prps:t10ms:m1:FIX64}\,M and \V{pag:t10ms:m1:FIX64}\% for \Fix. Over all 3 deadlines and
+3 values of $m$ (Holm-corrected over the \V{htn:sec53} comparisons of \Fix and \Fcas with root
+parallelization), root parallelization
+is significantly better in \V{htneg:sec53} and a shared tree in \V{htpos:sec53}: with $m=64$
+and 1\,ms, \Fix gains +\V{pdr:t1ms:m64:FIX64} points [\V{pdrlo:t1ms:m64:FIX64},
+\V{pdrhi:t1ms:m64:FIX64}] and \Fcas +\V{pdr:t1ms:m64:F64_CAS} (adjusted $p\le\V{hth:t1ms:m64:FIX64}$),
+because each of the 8 private trees gets too few iterations to resolve the decision. With
+$m=64$ at 10\,ms (\Fix +\V{pdr:t10ms:m64:FIX64}, adjusted $p=\V{hth:t10ms:m64:FIX64}$) and
+100\,ms the two are indistinguishable. A shared tree pays off in quality only when iterations
+are expensive and scarce.
 
 \subsection{RQ4: Predicting larger thread counts}
 \label{sec:rq4}
@@ -267,12 +269,11 @@ More iterations did not buy better decisions. With $m=1$ and 100\,ms, \Fc{4}{64}
 \V{xprps:t100ms:m1:PACK64_D4B64}\,M iterations per second against
 \V{xprps:t100ms:m1:FIX64}\,M for \Fix, and its agreement differs from that of \Fix by
 \V{xpdf:t100ms:m1:PACK64_D4B64} points [\V{xpdflo:t100ms:m1:PACK64_D4B64},
-\V{xpdfhi:t100ms:m1:PACK64_D4B64}]; root parallelization remains best with $m=1$. Of the 18
-intervals of \Fc{2}{16} and \Fc{4}{64} against \Fix (3 deadlines, 3 values of $m$), one is
-positive, uncorrected (\Fc{2}{16}, $m=8$, 100\,ms: +\V{xpdf:t100ms:m8:PACK64_D2B16}
-[\V{xpdflo:t100ms:m8:PACK64_D2B16}, \V{xpdfhi:t100ms:m8:PACK64_D2B16}]); the negative ones are at
-1\,ms or for \Fc{4}{64} with $m=64$, down to $-$\V{xpdfn:t1ms:m64:PACK64_D4B64} points at
-1\,ms, where each thread completes about \V{xpitp:t1ms:m64:PACK64_D4B64} iterations and the top
+\V{xpdfhi:t100ms:m1:PACK64_D4B64}]; root parallelization remains best with $m=1$. Of the
+\V{htn:sec55} comparisons of \Fc{2}{16} and \Fc{4}{64} with \Fix (3 deadlines, 3 values of $m$,
+\V{htseeds} seeds, Holm-corrected), \V{htpos:sec55} are significantly positive and
+\V{htneg:sec55} negative: both schemes at 1\,ms with $m=64$, and \Fc{4}{64} at 1\,ms with $m=8$
+and at 10\,ms with $m=64$, down to $-$\V{xpdfn:t1ms:m64:PACK64_D4B64} points at 1\,ms, where each thread completes about \V{xpitp:t1ms:m64:PACK64_D4B64} iterations and the top
 levels are published only a few times.
 
 \subsection{Two sockets}

@@ -249,6 +249,20 @@ def rerun_values(v):
             k = f"b{B[r['budget']]}:{r['series']}"
             v["hp:" + k] = f"{float(r['p']):.3f}"
             v["hph:" + k] = f"{float(r['p_holm']):.3f}"
+    if (SUMMARY / "holm_time.csv").exists():
+        h = rows("holm_time.csv")
+        for fam in {r["family"] for r in h}:
+            g = [r for r in h if r["family"] == fam]
+            v[f"htn:{fam}"] = str(len(g))
+            v[f"htsig:{fam}"] = str(sum(r["significant_holm"] == "1" for r in g))
+            sg = [r for r in g if r["significant_holm"] == "1"]
+            v[f"htpos:{fam}"] = str(sum(float(r["diff"]) > 0 for r in sg))
+            v[f"htneg:{fam}"] = str(sum(float(r["diff"]) < 0 for r in sg))
+        v["htseeds"] = str(min(int(r["seeds"]) for r in h))
+        for r in h:
+            k = f"t{float(r['seconds']) * 1000:g}ms:m{r['playouts']}:{r['series']}"
+            v["hth:" + k] = f"{float(r['p_holm']):.3f}"
+            v["htsigq:" + k] = "yes" if r["significant_holm"] == "1" else "no"
     if (SUMMARY / "depth.csv").exists():
         for r in rows("depth.csv"):
             d = r["depth"]
