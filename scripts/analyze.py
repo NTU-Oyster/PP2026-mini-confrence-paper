@@ -4,7 +4,8 @@ import collections
 
 import numpy as np
 
-from common import ORDER, SERIES, boot_ci, load, median_iqr, series_of, write_csv
+from common import (ORDER, SERIES, V2, V2DIR, boot_ci, load, median_iqr, p8_quality, series_of,
+                    timed, write_csv)
 
 
 def scaling(pattern="scaling/*.csv", prefix=""):
@@ -150,7 +151,7 @@ def quality(ref, rows=None, name="quality.csv"):
     rng = np.random.default_rng(1)
     groups = collections.defaultdict(list)
     if rows is None:
-        rows = load("quality/p1_*.csv") + load("quality/p8_*.csv")
+        rows = load("quality/p1_*.csv") + p8_quality("main")
     for r in rows:
         groups[r["threads"], r["budget"]].append(r)
     out = []
@@ -189,11 +190,11 @@ def confusion(ref):
     write_csv("confusion.csv", out)
 
 
-def pareto(ref, pattern="quality/t*.csv", name="pareto.csv", fix_pair=False):
+def pareto(ref, kind="main", name="pareto.csv", fix_pair=False):
     rng = np.random.default_rng(2)
     rng_fix = np.random.default_rng(3)
     groups = collections.defaultdict(list)
-    for r in load(pattern):
+    for r in timed(kind):
         groups[r["seconds_limit"], r["playouts"]].append(r)
     out = []
     for (t, m), rows in sorted(groups.items()):
@@ -238,14 +239,15 @@ def ext(ref):
         ("F64_CAS", "FIX64"), ("FIX64", "PACK64"), ("F64_CAS", "PACK64"),
         ("PACK64", "PACK64_D2B16"), ("PACK64", "PACK64_D4B64"), ("F64_CAS", "PACK64_D2B16"),
         ("F64_CAS", "PACK64_D4B64"), ("FIX64", "PACK64_D4B64")], "ext_paired.csv")
-    scaling("ext/sweep/m*.csv", "ext_sweep_")
+    sweep = (V2DIR + "/sweep" if V2 else "ext/sweep")
+    scaling(sweep + "/m*.csv", "ext_sweep_")
     # One thread: decisions are deterministic, so PACK64 is paired with the F64_CAS runs
     # of the main study (same states and seeds).
     p1 = load("ext/quality/p1_*.csv") + [r for r in load("quality/p1_*.csv")
                                          if r["format"] in ("F64_CAS", "FIX64")]
-    quality(ref, p1 + load("ext/quality/p8_*.csv"), "ext_quality.csv")
-    quality(ref, load("ext/sweep/q_*.csv"), "ext_sweep_quality.csv")
-    pareto(ref, "ext/quality/t*.csv", "ext_pareto.csv", fix_pair=True)
+    quality(ref, p1 + p8_quality("ext"), "ext_quality.csv")
+    quality(ref, load(sweep + "/q_*.csv"), "ext_sweep_quality.csv")
+    pareto(ref, "ext", "ext_pareto.csv", fix_pair=True)
 
 
 RERUN_PAIRS = [("F64_CAS", "FIX64"), ("F64_LOCK", "FIX64"), ("F64_LOCK", "F64_CAS"),
@@ -263,6 +265,11 @@ def rerun():
     if glob.glob(str(RAW / "rerun/scaling/*.csv")):
         scaling("rerun/scaling/*.csv", "rerun_")
         paired("rerun/scaling/*.csv", RERUN_PAIRS, "rerun_paired.csv")
+    if V2:
+        # BF16-CAS and PIMC scaling, with serial and F64-CAS in the same interleaved runs.
+        scaling(V2DIR + "/scaling/m*.csv", "v2s_")
+        paired(V2DIR + "/scaling/m*.csv", [("F64_CAS", "BF16_CAS"), ("F64_CAS", "pimc")],
+               "v2s_paired.csv")
     if glob.glob(str(RAW / "../workstation/raw/*.csv")):
         scaling("../workstation/raw/*.csv", "ws_")
         paired("../workstation/raw/*.csv", RERUN_PAIRS, "ws_paired.csv")

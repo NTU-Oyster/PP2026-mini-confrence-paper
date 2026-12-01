@@ -257,3 +257,17 @@
 - 論文：新增 §5.6 Two sockets（Fig. 5）、附錄 fig_usl_ws；RQ4 末段改寫；abstract 加一句；
   為了把正文壓回 10 頁，縮小 Fig 2/4/6 高度，並精簡 RQ1 PIMC、F32 對齊、FP32 混淆矩陣句、討論與 Limitations、結論。
   正文剛好結束在第 10 頁，References 從第 11 頁開始。PDF 中的 "1.47×" 是新的 m=64、72 threads 比值，不是舊數字。
+
+## 2026-12-01：第二輪修訂（程式版本一致性）
+
+- 盤點結果見 `results/provenance.md`。commit X = `ff67f02`（11-28 22:28，select() 改為一次讀取）。
+  修改前：`raw/scaling`（BF16、PIMC 數字）、`raw/quality`（p=8 品質、等時間）、`raw/match`。
+  修改後但非 Fig. 2 執行檔：`raw/ext`（PACK64 品質、等時間、sweep）。
+  p=1 的決策與數值不受讀取順序影響（單 thread 讀到相同值），由 `rerun_v2/check` 逐位元驗證。
+- 重跑用叢集 `build/`（11-30 13:07 建置，即交錯重跑的執行檔，不重新編譯），結果寫到 `results/rerun_v2/`，
+  佇列紀錄 `results/rerun_v2/queue.log`，env 紀錄加上執行檔 md5。
+- 試跑（每項 4 個狀態，job 167104，186 s）推估全量：等時間 1.0 h、8 threads 品質（10 種方案同一程序）2.7 h、
+  sweep 0.2 h、BF16/PIMC scaling 1.9 h、檢查與時脈量測數分鐘，合計約 5.9 h，凍結前可全部完成。
+- 分析：`common.V2` 偵測到 `rerun_v2/quality/p8_*` 即改用新資料；`PM_V1=1` 可重現第一版（已驗證 values.tex 完全相同）。
+  舊值快照在 `results/rerun_v2/values_v1.tex` 與 `summary_v1/`，`scripts/compare_v2.py` 產生 `compare.md`。
+- 工作站 root 異常（§3）：`scripts/run_ws_clock.sh`（task-clock、context switches、migrations、page faults、cycles:u）。

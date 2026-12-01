@@ -1,10 +1,11 @@
 \section{Additional figures}
 \label{app:extra}
-Figure~\ref{fig:efficiency} shows the parallel efficiency of the runs in
-Figure~\ref{fig:speedup}, Figure~\ref{fig:usl} the USL fits of \S\ref{sec:rq4},
+The figures appear in the order of the text: Figure~\ref{fig:efficiency} shows the parallel
+efficiency of the runs in Figure~\ref{fig:speedup} (\S\ref{sec:rq1}),
 Figures~\ref{fig:contention} and~\ref{fig:micro} the retry counts and the contended-update
-microbenchmark of \S\ref{sec:rq2}, and Figures~\ref{fig:sweep} and~\ref{fig:depth} the
-combining parameters and the visit distribution of \S\ref{sec:rq5}.
+microbenchmark (\S\ref{sec:rq2}), Figures~\ref{fig:usl} and~\ref{fig:uslws} the USL fits on the
+cluster and the workstation (\S\ref{sec:rq4}), and Figures~\ref{fig:sweep} and~\ref{fig:depth}
+the combining parameters and the visit distribution (\S\ref{sec:rq5}).
 
 \begin{figure*}[t]
 \centering
@@ -12,6 +13,25 @@ combining parameters and the visit distribution of \S\ref{sec:rq5}.
 \caption{RQ1: parallel efficiency (speedup over the sequential search divided by threads),
   same runs as Figure~\ref{fig:speedup}.}
 \label{fig:efficiency}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig4_contention}
+\caption{RQ2: failed CAS attempts per reward update (CAS formats) and failed lock
+  acquisitions per update (\Flock), versus threads, $N=10^6$; totals over 100 states
+  $\times$ 5 seeds. \Fix has no retries by construction.}
+\label{fig:contention}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_micro}
+\caption{RQ2: time per update of one shared cache line beyond the private work between
+  updates, median of 5 repetitions. ``2 x fetch\_add'' updates two words of the same line.
+  On the workstation only the runs without private work are shown: there the calibrated
+  work and the timed loop disagree by more than the update cost at low thread counts.}
+\label{fig:micro}
 \end{figure*}
 
 \begin{figure*}[t]
@@ -33,12 +53,12 @@ combining parameters and the visit distribution of \S\ref{sec:rq5}.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{fig_micro}
-\caption{RQ2: time per update of one shared cache line beyond the private work between
-  updates, median of 5 repetitions. ``2 x fetch\_add'' updates two words of the same line.
-  On the workstation only the runs without private work are shown: there the calibrated
-  work and the timed loop disagree by more than the update cost at low thread counts.}
-\label{fig:micro}
+\includegraphics[width=\textwidth]{fig9_sweep}
+\caption{RQ5: sensitivity to the combining parameters. Left and middle: speedup over the
+  sequential search, $N=10^6$, median over 50 states $\times$ 2 seeds. Right: agreement with
+  the reference minus that of \Fcas on the same states, $N=10^5$, 8 threads, 1000 states,
+  one seed, with 95\% bootstrap intervals.}
+\label{fig:sweep}
 \end{figure*}
 
 \begin{figure}[t]
@@ -49,25 +69,6 @@ combining parameters and the visit distribution of \S\ref{sec:rq5}.
   node not buffered by combining (median and interquartile range over states).}
 \label{fig:depth}
 \end{figure}
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=\columnwidth]{fig4_contention}
-\caption{RQ2: failed CAS attempts per reward update (CAS formats) and failed lock
-  acquisitions per update (\Flock), versus threads, $N=10^6$; totals over 100 states
-  $\times$ 5 seeds. \Fix has no retries by construction.}
-\label{fig:contention}
-\end{figure}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{fig9_sweep}
-\caption{RQ5: sensitivity to the combining parameters. Left and middle: speedup over the
-  sequential search, $N=10^6$, median over 50 states $\times$ 2 seeds. Right: agreement with
-  the reference minus that of \Fcas on the same states, $N=10^5$, 8 threads, 1000 states,
-  one seed, with 95\% bootstrap intervals.}
-\label{fig:sweep}
-\end{figure*}
 
 \section{Sensitivity to the read order in selection}
 \label{app:select}

@@ -151,7 +151,88 @@ def rerun():
                     f"--shuffle 1 --schemes {schemes} {UCB}")
 
 
-LISTS = {"scaling": scaling, "quality": quality, "match": match, "ext": ext, "rerun": rerun}
+# Second rerun (2026-12-01): every result that came from a binary other than the one of the
+# interleaved rerun, with that same executable (build/ is not rebuilt). Same states, seeds,
+# budgets and parameters as the original lists; all schemes of one comparison in one process.
+V2 = "results/rerun_v2"
+QALL = ("F64_LOCK,F64_CAS,F32_CAS,FIX64,BF16_CAS,PACK64,PACK64_D2B16,PACK64_D4B64,root,pimc")
+
+
+def v2(trial=False):
+    n = 4 if trial else None  # trial: a few states of every item, for the time estimate
+    def rng(b, e, step):
+        return [(b, b + n)] if trial else [(x, x + step) for x in range(b, e, step)]
+    tag = "trial_" if trial else ""
+    # 0. p = 1 decisions do not depend on the read order: must match the old shard bit for bit.
+    if not trial:
+        yield 120, f"{V2}/check/p1_N100000_b0.csv", (
+            "./build/main_quality --begin 0 --end 250 --workers 16 "
+            f"--formats F64_CAS,F32_CAS,FIX64,BF16_CAS --budgets 100000 --seed-begin 0 --seed-end 3 {UCB}")
+        yield 60, f"{V2}/check/ext_p1_N100000_b0.csv", (
+            "./build/main_quality --begin 0 --end 250 --workers 16 "
+            f"--formats PACK64 --budgets 100000 --seed-begin 0 --seed-end 3 {UCB}")
+    # 1. Equal wall-clock time (Fig. 4, Sec. 5.3 and 5.5).
+    for m in (1, 8, 64):
+        for t in (0.001, 0.01, 0.1):
+            for b, e in rng(0, 1000, 250):
+                yield max(30, int((e - b) * 10 * t * 1.4)), f"{V2}/timed/{tag}t{t}_m{m}_b{b}.csv", (
+                    f"./build/main_quality --begin {b} --end {e} --threads 8 "
+                    f"--formats {QALL} --budgets 1 --seconds {t} --playouts {m} "
+                    f"--seed-begin 0 --seed-end 1 {UCB}")
+    # 2+3. Decision quality with 8 threads (Sec. 5.3 and 5.5), one list for all schemes.
+    # Estimates from the 4-state trial of 2026-12-01 (x 1.3).
+    for budget, est in ((10000, 15), (100000, 70), (1000000, 620)):
+        for b, e in rng(0, 1000, 100):
+            yield est, f"{V2}/quality/{tag}p8_N{budget}_b{b}.csv", (
+                f"./build/main_quality --begin {b} --end {e} --threads 8 "
+                f"--formats {QALL} --budgets {budget} --seed-begin 0 --seed-end 3 {UCB}")
+    for b, e in rng(0, 250, 50):
+        yield 1120, f"{V2}/quality/{tag}p8_N10000000_b{b}.csv", (
+            f"./build/main_quality --begin {b} --end {e} --threads 8 "
+            f"--formats {QALL} --budgets 10000000 --seed-begin 0 --seed-end 1 {UCB}")
+    # 4. Combining depth/interval sweep (Fig. 12).
+    sweep = ",".join(f"tree:{f}" for f in ("PACK64," + SWEEP).split(","))
+    for m in (1, 64):
+        for rep in range(2):
+            b, e = (0, 4) if trial else (0, 50)
+            yield (170 if m == 1 else 260), f"{V2}/sweep/{tag}m{m}_rep{rep}.csv", (
+                f"./build/main_bench --count 100 --begin {b} --end {e} --playouts {m} "
+                f"--rep-begin {rep} --rep-end {rep + 1} --budgets 1000000 --threads 8,16 "
+                f"--shuffle 1 --schemes serial,{sweep} {UCB}")
+            if trial:
+                break
+    for b, e in rng(0, 1000, 250):
+        yield 200, f"{V2}/sweep/{tag}q_N100000_b{b}.csv", (
+            f"./build/main_quality --begin {b} --end {e} --threads 8 "
+            f"--formats F64_CAS,PACK64,{SWEEP} --budgets 100000 --seed-begin 0 --seed-end 1 {UCB}")
+    # 5. BF16-CAS and PIMC scaling, with serial and F64-CAS in the same interleaved process.
+    est = {1: 100, 8: 115, 64: 250}
+    for m in (1, 64, 8):
+        for rep in range(1 if trial else 5):
+            for b, e in rng(0, 100, 25):
+                yield est[m], f"{V2}/scaling/{tag}m{m}_rep{rep}_b{b}.csv", (
+                    f"./build/main_bench --count 100 --begin {b} --end {e} --playouts {m} "
+                    f"--rep-begin {rep} --rep-end {rep + 1} --budgets 1000000 --threads 1,2,4,8,16 "
+                    f"--shuffle 1 --schemes serial,tree:F64_CAS,tree:BF16_CAS,pimc {UCB}")
+
+
+def clock():
+    # Cluster side of the root-parallel check (revision 2, Sec. 3): perf is not permitted
+    # there, so CPU time, context switches and page faults come from /usr/bin/time -v.
+    for m in (1, 64):
+        for s, ps in (("serial", (1,)), ("root", (1, 8))):
+            for p in ps:
+                f = f"{V2}/clock/m{m}_{s}_p{p}"
+                yield 120, f + ".csv", (
+                    f"/usr/bin/time -v -o {f}.time ./build/main_bench --count 100 --begin 0 "
+                    f"--end 10 --playouts {m} --rep-begin 0 --rep-end 3 --budgets 1000000 "
+                    f"--threads {p} --schemes {s} {UCB}")
+
+
+LISTS = {"scaling": scaling, "quality": quality, "match": match, "ext": ext, "rerun": rerun,
+         "v2": v2, "v2trial": lambda: v2(trial=True),
+         "clock": clock, "v2all": lambda: __import__("itertools").chain(
+             v2(), clock())}
 which = sys.argv[1] if len(sys.argv) > 1 else "all"
 for name in (("scaling", "quality", "match") if which == "all" else [which]):
     for est, out, cmd in LISTS[name]():

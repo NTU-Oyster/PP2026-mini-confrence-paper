@@ -14,7 +14,7 @@ import collections
 import numpy as np
 
 from analyze import per_state_table, reference
-from common import load, write_csv
+from common import load, p8_quality, write_csv
 
 MARGIN = 0.01
 B = 20000
@@ -44,12 +44,12 @@ def boot_means(d, rng):
 def main():
     ref = reference()
     rng = np.random.default_rng(11)
-    main_rows = load("quality/p1_*.csv") + load("quality/p8_*.csv")
+    main_rows = load("quality/p1_*.csv") + p8_quality("main")
     # PACK64 at one thread is paired with the main study's F64_CAS (same states and seeds,
     # deterministic), as in analyze.ext().
     ext_rows = (load("ext/quality/p1_*.csv")
                 + [r for r in load("quality/p1_*.csv") if r["format"] == "F64_CAS"]
-                + load("ext/quality/p8_*.csv"))
+                + p8_quality("ext"))
     eq = []
     for f, rows in (("FIX64", main_rows), ("PACK64", ext_rows)):
         for (p, b), d in sorted(paired_diffs(rows, ref, f).items(),
@@ -64,7 +64,7 @@ def main():
 
     tests = []
     for f in ("PACK64", "PACK64_D2B16", "PACK64_D4B64"):
-        for (p, b), d in paired_diffs(load("ext/quality/p8_*.csv"), ref, f).items():
+        for (p, b), d in paired_diffs(p8_quality("ext"), ref, f).items():
             m = boot_means(d, rng)
             # Two-sided percentile-bootstrap p-value for "mean difference = 0".
             pv = min(1.0, 2 * min((m <= 0).mean(), (m >= 0).mean()) + 1 / B)
