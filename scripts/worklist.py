@@ -224,7 +224,8 @@ def clock():
             for p in ps:
                 f = f"{V2}/clock/m{m}_{s}_p{p}"
                 yield 120, f + ".csv", (
-                    f"/usr/bin/time -v -o {f}.time ./build/main_bench --count 100 --begin 0 "
+                    f"/usr/bin/time -v -o {f}.time scripts/with_mhz.sh {f}.mhz "
+                    f"./build/main_bench --count 100 --begin 0 "
                     f"--end 10 --playouts {m} --rep-begin 0 --rep-end 3 --budgets 1000000 "
                     f"--threads {p} --schemes {s} {UCB}")
 

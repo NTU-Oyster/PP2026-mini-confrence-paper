@@ -118,6 +118,7 @@ def main():
         ratio_table()
     if (SUMMARY / "ws_scaling.csv").exists():
         ws_values(v)
+    clock_values(v)
     if (SUMMARY / "select_order.csv").exists():
         for r in rows("select_order.csv"):
             k = f"{r['format']}:p{r['threads']}"
@@ -274,6 +275,21 @@ def usl_values(v, prefix, key):
         k = f"p{r['target_threads']}:{r['group']}:{r['model']}"
         v[f"{key}mae:{k}"] = pct(r["mean_abs_rel_error"], 0)
         v[f"{key}max:{k}"] = pct(r["max_abs_rel_error"], 0)
+
+
+def clock_values(v):
+    """Root parallelization: clock rate and CPU utilization (results/summary/clock.csv)."""
+    if not (SUMMARY / "clock.csv").exists():
+        return
+    for r in rows("clock.csv"):
+        k = f"{r['machine']}:m{r['playouts']}:{r['scheme']}:p{r['threads']}"
+        for col, key, fmt in (("ghz", "clkghz", "{:.2f}"), ("util", "clkutil", "{:.2f}"),
+                              ("speedup", "clksp", "{:.2f}"), ("cycle_speedup", "clkcsp", "{:.2f}"),
+                              ("mhz", "clkghz", "{:.2f}")):
+            if r.get(col, "") not in ("", None):
+                x = float(r[col]) / (1000 if col == "mhz" else 1)
+                v[f"{key}:{k}"] = fmt.format(x)
+        v[f"clkruns:{r['machine']}"] = r["runs"]
 
 
 def ws_values(v):

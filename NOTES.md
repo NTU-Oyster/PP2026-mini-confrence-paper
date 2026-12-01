@@ -271,3 +271,9 @@
 - 分析：`common.V2` 偵測到 `rerun_v2/quality/p8_*` 即改用新資料；`PM_V1=1` 可重現第一版（已驗證 values.tex 完全相同）。
   舊值快照在 `results/rerun_v2/values_v1.tex` 與 `summary_v1/`，`scripts/compare_v2.py` 產生 `compare.md`。
 - 工作站 root 異常（§3）：`scripts/run_ws_clock.sh`（task-clock、context switches、migrations、page faults、cycles:u）。
+- p=1 檢查（job 167105 開頭）：`check/p1_N100000_b0`（4 格式 × 250 狀態 × 3 seed = 3000 列）與
+  `check/ext_p1_N100000_b0`（PACK64，750 列）和舊資料逐欄位完全相同 → p=1 結果與參考答案沿用。
+- 工作站 root 異常（12-01 10:41，ws 負載 0.01→1.7）：序列版 3.45 GHz，root 8 threads 每核 2.45 GHz、36 threads 2.20 GHz；
+  CPU 使用率 0.89（p8）、~1.0（p36）；以 cycles 計的 speedup 7.07（p8，m=1），wall 4.42。
+  4.42 ≈ 7.07 × (2.45/3.45) × 0.89 → 主因是 turbo 時脈差異 (a)。context-switches:u 在 paranoid=2 下讀數為 0，不可用。
+  白天量到的 4.42 與夜間 4.32 接近，不支持「其他使用者搶佔」(b)。叢集側另以 /proc/cpuinfo 取樣時脈（`with_mhz.sh`）。

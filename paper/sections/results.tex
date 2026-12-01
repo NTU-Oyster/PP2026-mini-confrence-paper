@@ -66,7 +66,8 @@ The contended-update benchmark (Figure~\ref{fig:micro} in Appendix~\ref{app:extr
 this queue. With no work between updates on 8 cores, one update costs
 \V{mb:cluster:faa:w0:p8}\,ns with \texttt{fetch\_add}, \V{mb:cluster:cas_f64:w0:p8}\,ns with a
 CAS loop and \V{mb:cluster:lock:w0:p8}\,ns with the lock; on 36 cores of the workstation
-\V{mb:ws:faa:w0:p36}, \V{mb:ws:cas_f64:w0:p36} and \V{mb:ws:lock:w0:p36}\,ns. The cost of
+\V{mb:ws:faa:w0:p36}, \V{mb:ws:cas_f64:w0:p36} and \V{mb:ws:lock:w0:p36}\,ns (there we show only
+runs without private work: its calibration error exceeded the update cost). The cost of
 \texttt{fetch\_add} grows linearly with $p$, as expected when every update waits for one line
 transfer per competing thread. With 250\,ns of private work on 8 cores the CAS loop no
 longer fails and costs the same as \texttt{fetch\_add} (\V{mb:cluster:cas_f64:w250:p8} vs.\
@@ -313,4 +314,8 @@ the other socket without combining (\Fcas \V{premote:m1:p72:F64_CAS}, \Fix
 \V{premote:m1:p72:FIX64}) against \V{premote:m1:p72:PACK64_D4B64} with it. Root parallelization
 reaches only \V{wsp:m1:p8:root}$\times$ on 8 threads here (\V{rsp:m1:p8:root}$\times$ on the
 cluster) although its cycles per iteration grow only from \V{pcyc:m1:p1:root} to
-\V{pcyc:m1:p8:root}; this loss lies outside the counted user-mode work, and we did not isolate it.
+\V{pcyc:m1:p8:root}. The cause is the clock: alone, the sequential search runs at
+\V{clkghz:ws:m1:serial:p1}\,GHz, but with 8 busy cores each runs at \V{clkghz:ws:m1:root:p8}\,GHz
+(36 cores: \V{clkghz:ws:m1:root:p36}). Counted in cycles, root parallelization reaches
+\V{clkcsp:ws:m1:root:p8}$\times$ on 8 threads. Workstation speedups therefore include this
+turbo penalty; we use them only to compare schemes on the same machine.
