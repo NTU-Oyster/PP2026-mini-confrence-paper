@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <type_traits>
 
 #include "util/counters.hpp"
 
@@ -109,6 +110,13 @@ struct F32Cas {
     using Cell = FloatCasCell<float>;
 };
 
+// F32_CAS with every node aligned to 32 bytes: a 24-byte F32 node otherwise
+// straddles two cache lines at 2 of every 8 positions in the pool.
+struct F32CasA32 : F32Cas {
+    static constexpr const char* kName = "F32_CAS_A32";
+    static constexpr int kAlign = 32;
+};
+
 struct Fix64 {
     static constexpr const char* kName = "FIX64";
     static constexpr double kScale = 1 << 20;
@@ -154,5 +162,35 @@ struct Bf16Cas {
         }
     };
 };
+
+// Visit count and reward sum fused into one 64-bit word, so that one native
+// fetch_add updates both and one load reads a consistent pair:
+//   word = visits << kShift  +  sum over visits of (units(reward) + bias).
+// Rewards of the games used here are integer chips / constant, so with
+// units = reward * scale (scale = max pot * rollouts per leaf) every reward is
+// an integer and the sum is exact and independent of the order of the adds.
+// The bias (the virtual loss in units, >= the largest reward) keeps each term
+// non-negative, so the low field never borrows from the visit field; the
+// low field holds at most 2 * bias per visit (see Tree::check_pack_capacity).
+struct Pack64 {
+    static constexpr const char* kName = "PACK64";
+    static constexpr bool kFused = true;
+    static constexpr int kShift = 38;
+    static constexpr uint64_t kOne = uint64_t{1} << kShift;
+    static constexpr uint64_t kLowMask = kOne - 1;
+    template <class T> using Counter = std::atomic<T>;
+    using Aux = NoAux;
+};
+
+// Node alignment requested by a policy (default: none beyond PM_NODE_ALIGN).
+template <class P, class = void>
+struct policy_align : std::integral_constant<int, 1> {};
+template <class P>
+struct policy_align<P, std::void_t<decltype(P::kAlign)>> : std::integral_constant<int, P::kAlign> {};
+
+template <class P, class = void>
+struct is_fused : std::false_type {};
+template <class P>
+struct is_fused<P, std::void_t<decltype(P::kFused)>> : std::bool_constant<P::kFused> {};
 
 }  // namespace pm

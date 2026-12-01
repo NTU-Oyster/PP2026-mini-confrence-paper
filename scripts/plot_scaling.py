@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Figures 2-4: speedup, efficiency and contention against threads."""
+"""Figures 2-4: speedup, efficiency and contention against threads.
+Data: the interleaved rerun (results/summary/rerun_scaling.csv; every scheme of a
+(state, seed) in one process, in random order). BF16-CAS and PIMC were not rerun."""
 import csv
 
-from common import COLOR, MARK, NAME, SERIES, SUMMARY, save, style
+from common import COLOR, MARK, NAME, SUMMARY, save, style
 
 plt = style()
-rows = list(csv.DictReader(open(SUMMARY / "scaling.csv")))
+rows = list(csv.DictReader(open(SUMMARY / "rerun_scaling.csv")))
 PS = [1, 2, 4, 8, 16]
+SERIES = ["F64_LOCK", "F64_CAS", "F32_CAS", "FIX64", "PACK64", "PACK64_D2B16",
+          "PACK64_D4B64", "root"]
 MS = ["1", "8", "64"]
 BUDGET = "1000000"
 
@@ -25,7 +29,7 @@ def frame(ax, m):
 
 
 def panels(name, col, ylabel, ideal, ylog):
-    fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.5), sharey=ylog is not None)
+    fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.2), sharey=ylog is not None)
     for ax, m in zip(axes, MS):
         frame(ax, m)
         if ideal:
@@ -38,12 +42,14 @@ def panels(name, col, ylabel, ideal, ylog):
             lo = [float(r[p][col + "_q1"]) for p in x]
             hi = [float(r[p][col + "_q3"]) for p in x]
             ax.plot(x, y, color=COLOR[s], marker=MARK[s], label=NAME[s])
-            ax.fill_between(x, lo, hi, color=COLOR[s], alpha=0.12, lw=0)
+            ax.fill_between(x, lo, hi, color=COLOR[s], alpha=0.07, lw=0)
         if ylog:
             ax.set_yscale("log", base=2)
+            ticks = [0.25, 0.5, 1, 2, 4, 8, 16]
+            ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
     axes[0].set_ylabel(ylabel)
     h, l = axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="outside upper center", ncol=4, frameon=False)
+    fig.legend(h, l, loc="outside upper center", ncol=5, frameon=False)
     save(fig, name)
 
 
@@ -53,7 +59,7 @@ panels("fig3_efficiency", "efficiency", "Parallel efficiency", lambda p: 1, None
 fig, axes = plt.subplots(1, 3, figsize=(7.0, 2.3), sharey=True)
 for ax, m in zip(axes, MS):
     frame(ax, m)
-    for s in ["F64_CAS", "F32_CAS", "BF16_CAS", "F64_LOCK"]:
+    for s in ["F64_CAS", "F32_CAS", "F64_LOCK"]:
         r = pick(m, s)
         x = [p for p in PS if p in r]
         col = "lock_waits_per_update" if s == "F64_LOCK" else "cas_retries_per_update"

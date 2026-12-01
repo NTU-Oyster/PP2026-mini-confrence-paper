@@ -1,0 +1,321 @@
+\section{Results}
+\label{sec:results}
+
+All scaling numbers are for $N=10^6$ iterations from the interleaved runs of
+\S\ref{sec:setup}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_speedup}
+\caption{RQ1 and RQ5: speedup over the sequential search versus threads, $N=10^6$, 100
+  states $\times$ 5 seeds per point, all schemes interleaved in one job (median; band:
+  interquartile range over states and seeds). The dotted line is ideal speedup up to the 8
+  physical cores; 16 threads use SMT. Columns: 1, 8 and 64 rollouts per expanded leaf.
+  \Fc{D}{B} buffers the top $D$ levels and publishes every $B$ iterations (\S\ref{sec:pack}).}
+\label{fig:speedup}
+\end{figure*}
+
+\subsection{RQ1: Speedup}
+\label{sec:rq1}
+
+\textbf{Without write combining, tree parallelization does not scale with one rollout per
+leaf; with 64 rollouts it reaches about half of the speedup of root parallelization.}
+Figure~\ref{fig:speedup} shows speedup over the sequential search (efficiency:
+Figure~\ref{fig:efficiency} in Appendix~\ref{app:extra}).
+
+With $m=1$, a sequential iteration takes only \V{riterns:m1}\,ns, and every format without
+combining is slower than the sequential search for every $p\ge2$. On 8 threads the speedup is
+\V{rsp:m1:p8:F64_LOCK}$\times$ (\Flock) to \V{rsp:m1:p8:FIX64}$\times$ (\Fix). Even with one
+thread, tree parallelization runs at \V{rsp:m1:p1:F64_CAS}$\times$ (\Fcas) because of the
+atomic updates and the second, virtual-loss update per visit. The smaller the tree, the worse
+the contention: \Flock reaches \V{rstsp:m1:F64_LOCK:s0}$\times$ on preflop states but
+\V{rstsp:m1:F64_LOCK:s3}$\times$ on river states, whose tree has 27 nodes. Root
+parallelization, which shares nothing during the search, reaches \V{rsp:m1:p8:root}$\times$.
+
+Raising $m$ moves tree parallelization from slowdown to speedup. With $m=8$ the formats reach
+\V{rsp:m8:p8:F64_LOCK}--\V{rsp:m8:p8:FIX64}$\times$ on 8 threads, and with $m=64$
+(\V{riterns:m64}\,ns per iteration) \V{rsp:m64:p8:F64_LOCK}$\times$ (\Flock) to
+\V{rsp:m64:p8:FIX64}$\times$ (\Fix), against \V{rsp:m64:p8:root}$\times$ for root
+parallelization. On 16 threads SMT adds nothing to root parallelization
+(\V{rsp:m64:p16:root}$\times$) but helps the formats that wait least: \Fix reaches
+\V{rsp:m64:p16:FIX64}$\times$, while \Flock falls to \V{rsp:m64:p16:F64_LOCK}$\times$.
+PIMC (earlier runs, same protocol) reached \V{sp:m1:b1e6:p8:pimc}$\times$ with $m=1$ on 8
+threads because its iterations do less work; its self-speedup is \V{ssp:m1:b1e6:p8:pimc}$\times$.
+
+\subsection{RQ2: Synchronization cost}
+\label{sec:rq2}
+
+\textbf{The lock is the slowest protocol and \texttt{fetch\_add} the fastest. The gap is set
+by how often threads hand the same cache line to each other: it is large with cheap
+iterations, under SMT and on many cores, and small when updates are rare.}
+
+\paragraph{Retries and time per visit}
+With $m=1$, \Fcas fails \V{rretry:m1:p8:F64_CAS} times per update on 8 threads and
+\V{rretry:m1:p16:F64_CAS} on 16 (Figure~\ref{fig:contention} in Appendix~\ref{app:extra}); \Flock fails to take the lock
+at the first attempt \V{rlockw:m1:p8:F64_LOCK} times per update on 8 threads. With $m=64$ the
+CAS rate falls to \V{rretry:m64:p8:F64_CAS}. Retries do not explain the whole cost, because
+every update needs the line in exclusive state whether or not it retries. Wall time per node
+visit removes the effect of path length: with $m=1$ a visit of \Fcas costs
+\V{rnspv:m1:p1:F64_CAS}\,ns on one thread and \V{rnspv:m1:p8:F64_CAS}\,ns on 8 (\Fix
+\V{rnspv:m1:p8:FIX64}\,ns, \Flock \V{rnspv:m1:p8:F64_LOCK}\,ns, root parallelization
+\V{rnspv:m1:p8:root}\,ns). Adding threads makes each visit more expensive, the signature of a
+serialized resource: all threads queue for the same few lines.
+
+\paragraph{Microbenchmark}
+The contended-update benchmark (Figure~\ref{fig:micro} in Appendix~\ref{app:extra}) isolates
+this queue. With no work between updates on 8 cores, one update costs
+\V{mb:cluster:faa:w0:p8}\,ns with \texttt{fetch\_add}, \V{mb:cluster:cas_f64:w0:p8}\,ns with a
+CAS loop and \V{mb:cluster:lock:w0:p8}\,ns with the lock; on 36 cores of the workstation
+\V{mb:ws:faa:w0:p36}, \V{mb:ws:cas_f64:w0:p36} and \V{mb:ws:lock:w0:p36}\,ns (there we show only
+runs without private work: its calibration error exceeded the update cost). The cost of
+\texttt{fetch\_add} grows linearly with $p$, as expected when every update waits for one line
+transfer per competing thread. With 250\,ns of private work on 8 cores the CAS loop no
+longer fails and costs the same as \texttt{fetch\_add} (\V{mb:cluster:cas_f64:w250:p8} vs.\
+\V{mb:cluster:faa:w250:p8}\,ns); only the lock, whose holder needs the line twice, stays
+slower (\V{mb:cluster:lock:w250:p8}\,ns). A second \texttt{fetch\_add} on a line the thread
+already owns costs little when there is work between updates (\V{mb:cluster:faa2:w250:p8}
+vs.\ \V{mb:cluster:faa:w250:p8}\,ns) but doubles the cost without it.
+
+\begin{table}[t]
+\caption{Paired time ratios between formats (geometric mean of per-run ratios, 95\%
+  bootstrap interval over states), $N=10^6$, interleaved runs. A ratio above 1 means the
+  second format is faster.}
+\label{tab:ratios}
+\small
+\input{generated/tab_ratios}
+\end{table}
+
+\paragraph{Format against format}
+Table~\ref{tab:ratios} compares formats on identical runs. The lock costs
+\V{rratio:m1:p8:F64_LOCK/F64_CAS}$\times$ the time of the CAS loop on 8 threads. \Fix is
+slightly slower than \Fcas on one thread (ratio \V{rratio:m1:p1:F64_CAS/FIX64}), where the
+conversion to an integer is pure overhead. Under contention it is faster by
+\V{rratio:m1:p8:F64_CAS/FIX64}$\times$ on 8 physical cores and
+\V{rratio:m1:p16:F64_CAS/FIX64}$\times$ under SMT. With $m=64$ the
+gap shrinks to \V{rratio:m64:p8:F64_CAS/FIX64}$\times$ on 8 threads. The smaller \Fthirtytwo
+node does not help: \Fthirtytwo is \emph{slower} than \Fcas on 8 threads (ratio
+\V{rratio:m1:p8:F64_CAS/F32_CAS}). Its 24-byte nodes are packed with 8-byte alignment, so some
+nodes straddle two cache lines. Aligning them to 32 bytes (Table~\ref{tab:formats}) removes
+the loss: aligned \Fthirtytwo is \V{rratio:m1:p8:F32_CAS/F32_CAS_A32}$\times$ faster on 8
+threads, as fast as \Fcas (\V{rratio:m1:p8:F64_CAS/F32_CAS_A32}), and unchanged on one thread
+(\V{rratio:m1:p1:F32_CAS/F32_CAS_A32}). The smaller node buys nothing: the tree fits in L2.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig5_agreement}
+\caption{RQ3: agreement with the reference action versus iterations, $m=1$, 1000 states
+  $\times$ 3 seeds (8 threads at $10^7$: 250 states $\times$ 1 seed); error bars: 95\%
+  bootstrap interval over states. \Fcas is the noise floor: the same format with different
+  seeds.}
+\label{fig:agreement}
+\end{figure*}
+
+\subsection{RQ3: Decision quality}
+\label{sec:rq3}
+
+\textbf{\Fix never differs significantly from FP64 and is equivalent within one point from
+$10^6$ iterations on. \Fthirtytwo starts to lose accuracy at $10^7$ iterations. \Fbf is
+unusable.} Figure~\ref{fig:agreement} shows agreement with the reference action.
+
+\paragraph{Noise floor}
+\Fcas itself agrees with the reference on \V{ag:p1:b1e4:F64_CAS}\%, \V{ag:p1:b1e5:F64_CAS}\%,
+\V{ag:p1:b1e6:F64_CAS}\% and \V{ag:p1:b1e7:F64_CAS}\% of runs at $10^4$--$10^7$ iterations
+($p=1$). The remaining disagreements are Monte Carlo noise of the search itself; even the
+three reference runs are unanimous on only \V{ref:unanimous}\% of the states.
+
+\paragraph{Fixed point}
+The 95\% interval of the paired difference between \Fix and \Fcas contains zero at every
+budget and both thread counts (\eg \V{agd:p1:b1e7:FIX64} [\V{agdlo:p1:b1e7:FIX64},
+\V{agdhi:p1:b1e7:FIX64}] at $10^7$). Absence of a significant difference is not equivalence, so
+we also apply two one-sided tests with a margin of $\pm1$ point, which we chose after seeing
+the data: equivalence holds when the 90\% bootstrap interval lies inside the margin. It does
+at $10^6$ and $10^7$ iterations with one thread ([\V{eqlo:p1:b1e7:FIX64},
+\V{eqhi:p1:b1e7:FIX64}] at $10^7$) and at $10^6$ with 8 threads. At $10^4$ and $10^5$ the
+intervals are wider than the margin ([\V{eqlo:p1:b1e4:FIX64}, \V{eqhi:p1:b1e4:FIX64}] at
+$10^4$), so equivalence is not shown there, and the 8-thread $10^7$ cell (250 states) is too
+small. The root value error is the same as for FP64 (\V{mae:p1:b1e7:FIX64} vs.\
+\V{mae:p1:b1e7:F64_CAS} at $10^7$).
+
+\paragraph{FP32}
+\Fthirtytwo matches FP64 up to $10^6$ iterations. At $10^7$ its paired difference is
+\V{agd:p1:b1e7:F32_CAS} points [\V{agdlo:p1:b1e7:F32_CAS}, \V{agdhi:p1:b1e7:F32_CAS}] with one
+thread and \V{agd:p8:b1e7:F32_CAS} [\V{agdlo:p8:b1e7:F32_CAS}, \V{agdhi:p8:b1e7:F32_CAS}] with 8,
+and its root value error is ten times that of FP64 (\V{mae:p1:b1e7:F32_CAS}). This is the
+swamping effect of \S\ref{sec:method}: at $10^7$ visits the sums of the most visited actions
+exceed $2^{17}$, where every reward is rounded to a multiple of $2^{-6}$.
+
+\paragraph{BF16}
+\Fbf agrees on only \V{ag:p1:b1e7:BF16_CAS}--\V{ag:p1:b1e4:BF16_CAS}\% of runs and does not
+improve with budget: its sums stop growing once their spacing exceeds the corrections, so the
+mean reward of frequently visited actions is wrong at any budget.
+
+\paragraph{Parallel nondeterminism}
+On 8 threads the formats behave as on one thread: up to $10^6$ iterations the paired
+differences of \Flock, \Fthirtytwo and \Fix from \Fcas are below one point and all intervals
+contain zero. Root parallelization at the same total iterations is worse at small budgets
+(\V{agd:p8:b1e4:root} points at $10^4$), because its iterations are spread over 8 shallower
+trees. PIMC agrees on only \V{ag:p8:b1e6:pimc}\% at $10^6$; with strategy
+fusion~\cite{frank1998search,long2010pimc} this measures its distance from ISMCTS, not its strength.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig6_pareto}
+\caption{Speed versus quality at equal wall time: 10\,ms per decision on 8 threads, 1000
+  states, one seed. $x$: median rollouts per second; $y$: agreement with the reference.}
+\label{fig:pareto}
+\end{figure*}
+
+\paragraph{Equal time}
+Figure~\ref{fig:pareto} gives every scheme the same 10\,ms. With $m=1$, root parallelization
+dominates: \V{prps:t10ms:m1:root}\,M rollouts/s and \V{pag:t10ms:m1:root}\% agreement, against
+about \V{prps:t10ms:m1:FIX64}\,M and \V{pag:t10ms:m1:FIX64}\% for \Fix. With $m=64$ the order of
+quality flips: \Fix agrees on \V{pag:t10ms:m64:FIX64}\% against \V{pag:t10ms:m64:root}\% for
+root parallelization, a paired difference of +\V{pdr:t10ms:m64:FIX64} points
+[\V{pdrlo:t10ms:m64:FIX64}, \V{pdrhi:t10ms:m64:FIX64}], although root parallelization performs
+more rollouts. Each of its 8 trees gets an eighth of the iterations, too few to resolve the
+decision. At 100\,ms all schemes have enough iterations and the difference vanishes
+(\V{pdr:t100ms:m64:FIX64} [\V{pdrlo:t100ms:m64:FIX64}, \V{pdrhi:t100ms:m64:FIX64}]). This is the
+regime where a shared tree pays off, and in it \Fix and \Fcas give equal quality.
+
+\subsection{RQ4: Predicting larger thread counts}
+\label{sec:rq4}
+
+\textbf{The Universal Scalability Law fitted on 1--4 threads predicts 8 threads within
+\V{umae:p8:tree:usl}\% on average for the shared trees, slightly better than Amdahl's law
+(\V{umae:p8:tree:amdahl}\%); neither predicts SMT.}
+The USL~\cite{gunther2007guerrilla} models throughput at fixed work as
+$X(p)=X(1)\,p/(1+\sigma(p-1)+\kappa p(p-1))$, with contention $\sigma$ and coherency
+$\kappa$. Since $X\propto1/T$, the model is linear in $\sigma$ and $\kappa$ after
+$pT(p)/T(1)-1=\sigma(p-1)+\kappa p(p-1)$, which we fit by least squares with
+$\sigma,\kappa\ge0$ to the median times on $p\in\{1,2,4\}$ for every scheme and $m$
+(Figure~\ref{fig:usl} in Appendix~\ref{app:extra}). As a baseline we fit Amdahl's law with a
+linear contention term, $T(p)=T(1)(s+(1-s)/p)+c(p-1)$, on the same points.
+The coherency term is zero in \V{ukapzero} of the \V{ufits} fits. With $m=1$ the contention
+term of every format without combining exceeds 1 (\eg $\sigma=\V{usig:m1:F64_CAS}$ for \Fcas),
+so the model says that throughput never exceeds that of one thread and saturates at $1/\sigma$
+of it: the hot lines admit one update at a time. Combining lowers $\sigma$ to
+\V{usig:m1:PACK64_D4B64} and root parallelization to \V{usig:m1:root}; with $m=64$ every
+scheme has $\sigma\le\V{usig:m64:PACK64}$. The predictions for 8 threads err by
+\V{umae:p8:tree:usl}\% on average (at most \V{umax:p8:tree:usl}\%) for tree parallelization and
+\V{umae:p8:root:usl}\% for root parallelization. For 16 threads both models err by about
+\V{umae:p16:tree:usl}\% (at most \V{umax:p16:tree:usl}\%), in both directions: they treat a
+hardware thread as a core, while an SMT sibling adds much less. On the workstation, fitted on
+1--8 physical cores, the USL errs by \V{wumae:p16:tree:usl}, \V{wumae:p36:tree:usl} and
+\V{wumae:p72:tree:usl}\% on 16, 36 and 72 threads (Amdahl: \V{wumae:p16:tree:amdahl},
+\V{wumae:p36:tree:amdahl}, \V{wumae:p72:tree:amdahl}\%; Figure~\ref{fig:uslws}): neither model
+knows the socket boundary (\S\ref{sec:ws}).
+
+\subsection{RQ5: Turning exactness into speed}
+\label{sec:rq5}
+\textbf{Write combining makes a shared tree scale where no format does, with exact final
+statistics. It also loses decision quality per iteration, and in equal wall time this loss
+cancels the extra iterations in our workload.}
+
+\paragraph{Packing alone}
+\Fpack cuts the shared read-modify-writes from \V{ratom:m1:p8:FIX64} to
+\V{ratom:m1:p8:PACK64} per iteration. On one thread it is
+\V{rratio:m1:p1:FIX64/PACK64}$\times$ faster than \Fix with $m=1$
+(\V{rratio:m64:p1:FIX64/PACK64}$\times$ with $m=64$), and on 16 SMT threads
+\V{rratio:m1:p16:FIX64/PACK64}$\times$. On 8 physical cores it is slower (ratio
+\V{rratio:m1:p8:FIX64/PACK64} with $m=1$, \V{rratio:m64:p8:FIX64/PACK64} with $m=64$). Each
+iteration still writes the line of a root child twice, so the hot lines stay hot, and the
+microbenchmark shows that the second \texttt{fetch\_add} that packing removes is nearly free
+once a thread owns the line.
+
+\paragraph{Write combining}
+\Fc{4}{64} needs only \V{ratom:m1:p8:PACK64_D4B64} shared atomics per iteration. With $m=1$ on
+8 threads it runs \V{rsp:m1:p8:PACK64_D4B64}$\times$ faster than the sequential search,
+against \V{rsp:m1:p8:F64_CAS}$\times$ for \Fcas and \V{rsp:m1:p8:FIX64}$\times$ for \Fix
+(Figure~\ref{fig:speedup}). Its paired speedup over \Fcas is
+\V{rratio:m1:p8:F64_CAS/PACK64_D4B64}$\times$ [\V{rratiolo:m1:p8:F64_CAS/PACK64_D4B64},
+\V{rratiohi:m1:p8:F64_CAS/PACK64_D4B64}] on 8 threads and
+\V{rratio:m1:p16:F64_CAS/PACK64_D4B64}$\times$ on 16 (Table~\ref{tab:ratios}). Root
+parallelization is still \V{rratio:m1:p8:PACK64_D4B64/root}$\times$ faster with $m=1$, and
+\V{rratio:m64:p8:PACK64_D4B64/root}$\times$ with $m=64$, where combining reaches
+\V{rsp:m64:p8:PACK64_D4B64}$\times$.
+
+Figure~\ref{fig:sweep} (Appendix~\ref{app:extra}) varies one parameter at a time. With $m=1$ on 8 threads, speedup grows
+slowly up to $D=3$ (\V{swsp:m1:p8:PACK64_D3B64}$\times$), jumps at $D=4$
+(\V{swsp:m1:p8:PACK64_D4B64}$\times$), and changes little beyond it. The visit distribution
+explains the jump (Figure~\ref{fig:depth} in Appendix~\ref{app:extra}). In the median state,
+the most visited node that is still shared is updated by \V{dshare:D3}\% of all iterations when
+three levels are combined, but by \V{dshare:D4}\% when four are, and the shared updates per
+iteration fall from \V{dupd:D3} to \V{dupd:D4}. The fourth level is where most states stop
+funnelling every iteration through one node. Publishing every iteration ($B=1$) gives
+\V{swsp:m1:p8:PACK64_D4B1}$\times$; the gain flattens beyond $B=64$.
+
+\paragraph{Quality per iteration}
+\begin{sloppypar}
+On one thread \Fpack matches \Fcas at every budget (all intervals contain zero), as it must:
+its sums are exact. On 8 threads we make \V{holmn} comparisons (\Fpack, \Fc{2}{16} and
+\Fc{4}{64} at four budgets), so we correct their bootstrap $p$-values with Holm's
+method. Only \V{holmsig} survives: \Fc{4}{64} at $10^4$ iterations loses
+\V{xagdn:p8:b1e4:PACK64_D4B64} points [\V{xagdlo:p8:b1e4:PACK64_D4B64},
+\V{xagdhi:p8:b1e4:PACK64_D4B64}] (adjusted $p=\V{hph:b1e4:PACK64_D4B64}$), close to the loss of
+root parallelization (\V{agdn:p8:b1e4:root} points). Its losses at $10^5$ and $10^6$
+(\V{xagdn:p8:b1e5:PACK64_D4B64} and \V{xagdn:p8:b1e6:PACK64_D4B64} points) are nominally
+significant but not after correction (adjusted $p=\V{hph:b1e5:PACK64_D4B64}$ and
+\V{hph:b1e6:PACK64_D4B64}), and neither is the one interval of \Fpack that excludes zero
+(\V{xagd:p8:b1e7:PACK64} points at $10^7$, adjusted $p=\V{hph:b1e7:PACK64}$). The mechanism
+predicts a loss that shrinks with budget: other threads see an update at the top levels up to
+$B$ iterations late and never see its virtual loss, so near the root the threads explore as if
+their trees were private. In the sweep (Fig.~\ref{fig:sweep}, right) only the extremes lose
+clearly: $D=$ all (\V{swagd:PACK64_D32B64} points) and $B=256$ (\V{swagd:PACK64_D4B256}).
+\end{sloppypar}
+
+\paragraph{Equal time}
+More iterations did not buy better decisions. With $m=1$ and 100\,ms, \Fc{4}{64} runs
+\V{xprps:t100ms:m1:PACK64_D4B64}\,M iterations per second against
+\V{xprps:t100ms:m1:FIX64}\,M for \Fix, and its agreement differs from that of \Fix by
+\V{xpdf:t100ms:m1:PACK64_D4B64} points [\V{xpdflo:t100ms:m1:PACK64_D4B64},
+\V{xpdfhi:t100ms:m1:PACK64_D4B64}]. For $m\in\{1,8\}$ every paired interval against \Fix
+contains zero, and root parallelization remains best with $m=1$. With $m=64$ and 10\,ms all
+shared trees beat root parallelization by
+\V{xpdr:t10ms:m64:FIX64}--\V{xpdr:t10ms:m64:PACK64_D2B16} points and combining adds nothing
+over \Fix. At 1\,ms \Fc{4}{64} falls \V{xpdfn:t1ms:m64:PACK64_D4B64} points behind \Fix: each
+thread then completes about \V{xpitp:t1ms:m64:PACK64_D4B64} iterations, so the top levels are
+published only a few times.
+
+\subsection{Two sockets}
+\label{sec:ws}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_ws}
+\caption{Speedup over the sequential search on the shared two-socket workstation, $N=10^6$,
+  median and IQR over \V{wruns:m1:p72:FIX64} runs (50 states, 3 seeds), all schemes
+  interleaved. Threads 1--36 run on the physical cores and memory of socket 0; 72 uses every
+  physical core of both sockets (dashed line).}
+\label{fig:ws}
+\end{figure*}
+Figure~\ref{fig:ws} extends the scaling to 72 physical cores. With $m=1$ no shared tree without
+combining beats the sequential search at any thread count (\Fpack peaks at
+\V{wsp:m1:p36:PACK64}$\times$), and on 72 threads \Fcas falls to \V{wsp:m1:p72:F64_CAS}$\times$
+and \Flock to \V{wsp:m1:p72:F64_LOCK}$\times$. The advantage of fixed point grows with the
+thread count: \Fcas needs \V{wratio:m1:p36:F64_CAS/FIX64}$\times$ the time of \Fix on 36 threads
+and \V{wratio:m1:p72:F64_CAS/FIX64}$\times$ [\V{wratiolo:m1:p72:F64_CAS/FIX64},
+\V{wratiohi:m1:p72:F64_CAS/FIX64}] on 72, and with $m=64$ the ratio no longer shrinks
+(\V{wratio:m64:p72:F64_CAS/FIX64}$\times$ on 72). Every format without combining stops gaining
+after 24--36 threads and has a lower median speedup on 72 threads than on 36, while combining
+and root parallelization keep gaining across the socket boundary (\Fc{4}{64} with $m=1$:
+\V{wsp:m1:p36:PACK64_D4B64} $\to$ \V{wsp:m1:p72:PACK64_D4B64}$\times$; root with $m=64$:
+\V{wsp:m64:p36:root} $\to$ \V{wsp:m64:p72:root}$\times$).
+
+\paragraph{Hardware counters}
+User-mode counters ($m=1$, \V{pstates} states) show where the time goes. The sequential search
+retires \V{pipc:m1:p1:serial} instructions per cycle at \V{pcyc:m1:p1:serial} cycles per
+iteration. On 36 threads \Fcas retires \V{pipc:m1:p36:F64_CAS} and spends
+\V{pcyc:m1:p36:F64_CAS} cycles per iteration (summed over threads), \Fix
+\V{pcyc:m1:p36:FIX64}, \Fc{4}{64} \V{pcyc:m1:p36:PACK64_D4B64}. Fixed point does not move fewer
+cache lines: it has \V{phitm:m1:p36:FIX64} write-ownership requests per iteration served from
+another core's modified line against \V{phitm:m1:p36:F64_CAS} for \Fcas, but a
+\texttt{fetch\_add} never fails. Combining removes most of these transfers
+(\V{phitm:m1:p36:PACK64_D4B64}). On 72 threads about one modified line per iteration comes from
+the other socket without combining (\Fcas \V{premote:m1:p72:F64_CAS}, \Fix
+\V{premote:m1:p72:FIX64}) against \V{premote:m1:p72:PACK64_D4B64} with it. Root parallelization
+reaches only \V{wsp:m1:p8:root}$\times$ on 8 threads here (\V{rsp:m1:p8:root}$\times$ on the
+cluster) although its cycles per iteration grow only from \V{pcyc:m1:p1:root} to
+\V{pcyc:m1:p8:root}. The cause is the clock: alone, the sequential search runs at
+\V{clkghz:ws:m1:serial:p1}\,GHz, but with 8 busy cores each runs at \V{clkghz:ws:m1:root:p8}\,GHz
+(36 cores: \V{clkghz:ws:m1:root:p36}). Counted in cycles, root parallelization reaches
+\V{clkcsp:ws:m1:root:p8}$\times$ on 8 threads. Workstation speedups therefore include this
+turbo penalty; we use them only to compare schemes on the same machine.

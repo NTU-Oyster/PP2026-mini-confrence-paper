@@ -1,0 +1,66 @@
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\paragraph{What the format buys}
+On x86 the format of the reward sum selects the synchronization protocol. \Fix is the only
+format we tested that gets a native lock-free update without changing decisions. Without
+contention it is slightly slower than \Fcas (ratio \V{rratio:m1:p1:F64_CAS/FIX64} on one
+thread, from the scaling and rounding to an integer). Under contention it is faster, up to
+\V{rratio:m1:p16:F64_CAS/FIX64}$\times$ under SMT and \V{wratio:m1:p72:F64_CAS/FIX64}$\times$ on
+72 cores. Narrower floating-point formats save memory this workload does not need and pay in
+accuracy at large budgets; a 24-byte node is only as fast as a 32-byte one when aligned so that
+it never straddles two cache lines. FP32 is safe only while the sums stay well below $2^{24}$
+times the reward resolution, a bound that depends on the budget. These conclusions are specific to x86, which has no atomic
+floating-point add. Arm's optional FEAT\_LSFE adds atomic floating-point in-memory
+instructions~\cite{arm2025features}; where it is available, a floating-point sum no longer
+needs a CAS loop, although every addition still rounds.
+
+\paragraph{When to share a tree}
+The format only matters when a tree is shared at all. With cheap iterations and a tiny tree,
+root parallelization is several times faster and gives equal or better decisions. A shared
+tree pays only when the work between updates is long enough, in our runs 64 rollouts per
+leaf; then one pooled tree gives better decisions at equal time than private trees.
+
+\paragraph{What exactness buys}
+Exact integer sums do not depend on the order of the additions, so delaying and merging
+updates has no numerical side effects. Packing saves atomics but not time under contention;
+write combining saves both, and its cost is staleness, not arithmetic: with a large interval or
+deep buffering the shared tree drifts toward root parallelization in speed and in decision
+quality. The approach needs a known reward quantum and bound, as for chip counts, scores and
+win/draw/loss outcomes; a neural value would first have to be quantized, as in \Fix.
+
+\paragraph{Limitations}
+(1) All measurements come from two machines with the same x86 processor; other
+microarchitectures, in particular ones with atomic floating-point adds, are untested, and we
+make no general claims. On the cluster, at most 8 physical cores were available.
+(2) Hardware counters were available only on the workstation, so the cache-line explanations
+for the 8-core runs rest on timing, retry counts and the microbenchmark.
+(3) Open-loop nodes keyed only by public actions make the tree small and hot. A
+closed-loop tree, keyed by information sets including public cards, would be much larger and
+less contended, and the balance between formats may differ.
+(4) Rollouts are uniformly random and the agent loses to a simple rule-based player
+(Appendix~\ref{app:match}); we measure the synchronization cost and numerical error of the
+search, which depend on the tree and the update rate, not on the strength of the moves.
+(5) Rollouts per leaf is our knob for contention; real engines get longer iterations from
+heavier rollouts or neural evaluation.
+(6) The combining sweep uses 50 states and 2 seeds, the equal-time runs one seed, and the
+8-thread $10^7$ cell 250 states. (7) Quality is measured against a high-budget FP64 reference,
+not the game-theoretic optimum.
+(8) We do not report weak scaling. From any betting round the open-loop tree has at most
+16\,584 nodes and is fully expanded by $10^5$ iterations, so a larger budget per thread adds
+iterations but no nodes and leaves the contention unchanged.
+(9) Neither machine was reserved exclusively, so every comparison is interleaved.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We treated the numeric format of the node statistics as a design dimension of tree-parallel
+ISMCTS. On heads-up limit Hold'em, 64-bit fixed point with \texttt{fetch\_add} is the best
+format: its decisions never differed significantly from FP64, and it is faster than a
+floating-point CAS loop under contention, increasingly so up to 72 cores. A per-node lock is the
+slowest choice, FP32 changes decisions at $10^7$ iterations, and BF16 cannot hold a running sum. Exact sums also let a thread buffer its
+updates of the hottest nodes, lifting a shared tree to \V{rsp:m1:p8:PACK64_D4B64}$\times$ the
+sequential speed with one rollout per leaf, at a cost in decision quality that cancels the extra
+iterations in equal time. The granularity of the work matters more than the format: with cheap
+iterations, use root parallelization; with expensive ones, a shared fixed-point tree. Future
+work: adaptive publish intervals, closed-loop trees and other architectures.

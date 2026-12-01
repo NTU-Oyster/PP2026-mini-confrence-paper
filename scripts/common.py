@@ -1,6 +1,7 @@
 """Shared loading, statistics and plot style. Standard library + numpy only."""
 import csv
 import glob
+import os
 import pathlib
 
 import numpy as np
@@ -15,8 +16,21 @@ SERIES = ["F64_LOCK", "F64_CAS", "F32_CAS", "FIX64", "BF16_CAS", "root", "pimc"]
 COLOR = dict(zip(SERIES, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300",
                           "#6250d6"]))
 MARK = dict(zip(SERIES, ["o", "s", "^", "D", "v", "P", "X"]))
-NAME = {"F64_LOCK": "F64 lock", "F64_CAS": "F64 CAS", "F32_CAS": "F32 CAS", "FIX64": "FIX64",
-        "BF16_CAS": "BF16 CAS", "root": "Root-parallel", "pimc": "PIMC"}
+# Extension formats (fused word, write combining) and the D/B sweep.
+EXT = ["PACK64", "PACK64_D2B16", "PACK64_D4B64"]
+SWEEP = ["PACK64_D1B64", "PACK64_D2B64", "PACK64_D3B64", "PACK64_D6B64", "PACK64_D32B64",
+         "PACK64_D4B1", "PACK64_D4B4", "PACK64_D4B16", "PACK64_D4B256"]
+# Revision: F32-CAS with 32-byte-aligned nodes (cache-line straddle test).
+VARIANT = ["F32_CAS_A32"]
+ORDER = SERIES + EXT + SWEEP + VARIANT
+COLOR.update(zip(EXT, ["#7a4f2a", "#00a3c4", "#c42b5a"]))
+MARK.update(zip(EXT, ["h", "<", ">"]))
+COLOR["F32_CAS_A32"] = "#0e6b4a"
+MARK["F32_CAS_A32"] = "^"
+NAME = {"F64_LOCK": "F64-lock", "F64_CAS": "F64-CAS", "F32_CAS": "F32-CAS", "FIX64": "FIX64",
+        "BF16_CAS": "BF16-CAS", "root": "Root-parallel", "pimc": "PIMC",
+        "PACK64": "PACK64", "PACK64_D2B16": "PACK64+C(2,16)", "PACK64_D4B64": "PACK64+C(4,64)",
+        "F32_CAS_A32": "F32-CAS (32 B aligned)"}
 
 
 def load(pattern):
@@ -26,6 +40,34 @@ def load(pattern):
         with open(path) as f:
             rows += list(csv.DictReader(f))
     return rows
+
+
+# Second rerun (results/rerun_v2): the p = 8 quality, equal-time, sweep and BF16/PIMC scaling
+# runs repeated with the executable of the interleaved rerun. Used when present; PM_V1=1
+# reproduces the first-version summaries.
+V2DIR = "../rerun_v2"
+V2 = os.environ.get("PM_V1") != "1" and bool(glob.glob(str(RAW / V2DIR / "quality" / "p8_*.csv")))
+EXT_Q = ["F64_CAS", "PACK64", "PACK64_D2B16", "PACK64_D4B64"]
+
+
+def only(rows, keep):
+    return [r for r in rows if r["format"] in keep]
+
+
+def p8_quality(kind="main"):
+    """Eight-thread quality rows: main formats (+ root, PIMC) or the PACK64 variants."""
+    if V2:
+        rows = load(V2DIR + "/quality/p8_*.csv")
+        return only(rows, SERIES if kind == "main" else EXT_Q)
+    return load("quality/p8_*.csv") if kind == "main" else load("ext/quality/p8_*.csv")
+
+
+def timed(kind="main"):
+    if V2:
+        rows = load(V2DIR + "/timed/t*.csv")
+        return only(rows, SERIES if kind == "main" else ["FIX64", "PACK64", "PACK64_D2B16",
+                                                         "PACK64_D4B64", "root"])
+    return load("quality/t*.csv") if kind == "main" else load("ext/quality/t*.csv")
 
 
 def series_of(row):

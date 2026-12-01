@@ -15,6 +15,7 @@ out=results/env/env_$(date +%Y%m%d_%H%M%S).txt
   echo "--- lscpu"; lscpu
   echo "--- memory"; free -g
   echo "--- numa"; numactl -H 2>/dev/null
+  echo "--- binaries (md5, mtime)"; for b in build/main_bench build/main_quality; do echo "$(md5sum $b | cut -d" " -f1) $(stat -c %y $b) $b"; done
   echo "--- perf_event_paranoid: $(cat /proc/sys/kernel/perf_event_paranoid)"
 } > "$out"
 echo "$out"

@@ -1,5 +1,6 @@
 // The search schemes: sequential, tree-parallel, root-parallel and PIMC.
 #pragma once
+#include <cstdio>
 #include <vector>
 
 #include "search/tree.hpp"
@@ -64,6 +65,10 @@ template <class G, class P>
 RootStats tree_search(Tree<G, P>& tree, const G& s, int me, Budget budget, int p,
                       uint64_t seed) {
     tree.reset();
+    if (!tree.pack_capacity_ok(budget.iterations + static_cast<uint64_t>(p))) {
+        std::fprintf(stderr, "budget too large for the PACK64 low field\n");
+        std::abort();
+    }
     std::vector<Counters> counters(p);
     std::vector<uint64_t> done(p);
     const double t0 = now_s();
@@ -71,6 +76,7 @@ RootStats tree_search(Tree<G, P>& tree, const G& s, int me, Budget budget, int p
         typename Tree<G, P>::Worker w(seed, tid);
         done[tid] = run_part(budget, share(budget.iterations, p, tid), budget.seconds,
                              [&] { tree.template iterate<true, true>(s, me, w); });
+        tree.flush(w);  // publish combined deltas before the team joins
         counters[tid] = w.c;
     });
     const double t1 = now_s();
@@ -78,6 +84,11 @@ RootStats tree_search(Tree<G, P>& tree, const G& s, int me, Budget budget, int p
     for (auto& c : counters) r.counters += c;
     for (auto n : done) r.iterations += n;
     r.wall_s = t1 - t0;
+    // Under a deadline the iteration count is known only afterwards: check it again.
+    if (!tree.pack_capacity_ok(r.iterations + static_cast<uint64_t>(p))) {
+        std::fprintf(stderr, "search exceeded the PACK64 low-field capacity\n");
+        std::abort();
+    }
     return r;
 }
 

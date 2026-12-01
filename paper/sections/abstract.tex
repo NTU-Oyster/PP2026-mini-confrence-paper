@@ -1,0 +1,22 @@
+In tree-parallel Monte Carlo tree search, all threads update the statistics of the same
+nodes. x86 has no atomic floating-point add, so a floating-point reward sum needs a lock or a
+compare-and-swap (CAS) loop, while a fixed-point sum can use one \texttt{fetch\_add}. The
+numeric format of the node statistics thus decides both how threads synchronize and how much
+rounding error the search accumulates. We study this choice in information-set MCTS for
+heads-up limit Texas Hold'em. We compare five formats with root parallelization on 8 cores
+of one socket and up to 72 cores of two sockets, running all schemes interleaved. The betting
+tree is tiny and hot: with one rollout per leaf every format is slower than the sequential
+search on 8 threads (at most \V{rsp:m1:p8:FIX64}$\times$), while root parallelization reaches
+\V{rsp:m1:p8:root}$\times$. Fixed point is \V{rratio:m1:p8:F64_CAS/FIX64}$\times$ faster than
+the CAS loop on 8 cores and \V{rratio:m1:p16:F64_CAS/FIX64}$\times$ under SMT, and its
+decisions never differ significantly from 64-bit floating point; FP32 loses accuracy at
+$10^7$ iterations and bfloat16 at every budget. Because poker rewards are whole chips, integer
+sums are exact. This lets us pack the visit count and the sum into one word and let each
+thread combine its updates of the hottest levels without changing the final sums. Combining
+gives the only shared tree that beats the sequential search with one rollout per leaf
+(\V{rsp:m1:p8:PACK64_D4B64}$\times$, \V{rratio:m1:p8:F64_CAS/PACK64_D4B64}$\times$ faster than
+the CAS loop), but its delayed updates cost as much decision quality per iteration as the
+extra iterations gain in equal time. On 72 cores of two sockets no shared tree without
+combining beats the sequential search with one rollout per leaf, fixed point stays
+\V{wratio:m1:p72:F64_CAS/FIX64}$\times$ ahead of the CAS loop, and only combining and root
+parallelization keep gaining across the socket boundary.
