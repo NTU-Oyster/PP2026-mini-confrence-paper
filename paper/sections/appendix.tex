@@ -73,8 +73,14 @@ the combining parameters and the visit distribution (\S\ref{sec:rq5}).
 \section{Sensitivity to the read order in selection}
 \label{app:select}
 A first version of our selection code read the visit counts of all children, computed the
-logarithm, and read the reward sums in a second loop. The version used for all results reads
-the visit count and the sum of one child together. In an interleaved diagnostic run
+logarithm, and read the reward sums in a second loop. The final version reads the visit count
+and the sum of one child together. Every timed result and every multi-threaded quality result
+in this paper was produced with the final version (all cluster runs of the search with one
+executable). The single-thread quality runs, the reference actions and the matches
+(single-threaded searches) ran with the first version. With one thread both versions read the
+same values: rerunning the single-thread shard with $N=10^5$ (250 states, 3 seeds, five
+formats, \V{chkrows} runs) with the final executable reproduced every action, visit count and
+value (\V{chkdiff} runs differed). In an interleaved diagnostic run
 (\V{selstates} states, $m=1$, $N=10^6$), this change alone made \Fcas
 \V{selpct:F64_CAS:p8}\% faster on 8 threads but \V{selpct:F64_CAS:p1}\% slower on one thread
 (\Fix: \V{selpct:FIX64:p8}\% faster, \V{selpct:FIX64:p1}\% slower). With contention, reading

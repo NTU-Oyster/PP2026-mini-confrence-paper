@@ -3,23 +3,19 @@
 
 \paragraph{What the format buys}
 On x86 the format of the reward sum selects the synchronization protocol. \Fix is the only
-format we tested that gets a native lock-free update without changing decisions. Without
-contention it is slightly slower than \Fcas (ratio \V{rratio:m1:p1:F64_CAS/FIX64} on one
-thread, from the scaling and rounding to an integer). Under contention it is faster, up to
-\V{rratio:m1:p16:F64_CAS/FIX64}$\times$ under SMT and \V{wratio:m1:p72:F64_CAS/FIX64}$\times$ on
-72 cores. Narrower floating-point formats save memory this workload does not need and pay in
-accuracy at large budgets; a 24-byte node is only as fast as a 32-byte one when aligned so that
-it never straddles two cache lines. FP32 is safe only while the sums stay well below $2^{24}$
+format we tested that gets a native lock-free update without changing decisions, and it gains
+most where contention is highest (SMT, two sockets). Narrower floating-point formats save
+memory this workload does not need and pay in accuracy at large budgets. FP32 is safe only while the sums stay well below $2^{24}$
 times the reward resolution, a bound that depends on the budget. These conclusions are specific to x86, which has no atomic
 floating-point add. Arm's optional FEAT\_LSFE adds atomic floating-point in-memory
 instructions~\cite{arm2025features}; where it is available, a floating-point sum no longer
 needs a CAS loop, although every addition still rounds.
 
 \paragraph{When to share a tree}
-The format only matters when a tree is shared at all. With cheap iterations and a tiny tree,
-root parallelization is several times faster and gives equal or better decisions. A shared
-tree pays only when the work between updates is long enough, in our runs 64 rollouts per
-leaf; then one pooled tree gives better decisions at equal time than private trees.
+The format only matters when a tree is shared at all. With cheap iterations root
+parallelization is several times faster and decides at least as well. A shared tree decided
+better only with 64 rollouts per leaf and a 1\,ms deadline; from 10\,ms on the two were
+statistically indistinguishable.
 
 \paragraph{What exactness buys}
 Exact integer sums do not depend on the order of the additions, so delaying and merging
@@ -49,7 +45,8 @@ not the game-theoretic optimum.
 (8) We do not report weak scaling. From any betting round the open-loop tree has at most
 16\,584 nodes and is fully expanded by $10^5$ iterations, so a larger budget per thread adds
 iterations but no nodes and leaves the contention unchanged.
-(9) Neither machine was reserved exclusively, so every comparison is interleaved.
+(9) Neither machine was reserved exclusively, so every comparison is interleaved; the
+workstation's clock falls with load (\S\ref{sec:ws}), so absolute speedups do not transfer.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -57,10 +54,10 @@ iterations but no nodes and leaves the contention unchanged.
 We treated the numeric format of the node statistics as a design dimension of tree-parallel
 ISMCTS. On heads-up limit Hold'em, 64-bit fixed point with \texttt{fetch\_add} is the best
 format: its decisions never differed significantly from FP64, and it is faster than a
-floating-point CAS loop under contention, increasingly so up to 72 cores. A per-node lock is the
-slowest choice, FP32 changes decisions at $10^7$ iterations, and BF16 cannot hold a running sum. Exact sums also let a thread buffer its
+floating-point CAS loop under contention, increasingly so up to 72 cores. Locks are slowest,
+FP32 changes decisions at $10^7$ iterations, and BF16 cannot hold a running sum. Exact sums let a thread buffer its
 updates of the hottest nodes, lifting a shared tree to \V{rsp:m1:p8:PACK64_D4B64}$\times$ the
 sequential speed with one rollout per leaf, at a cost in decision quality that cancels the extra
-iterations in equal time. The granularity of the work matters more than the format: with cheap
-iterations, use root parallelization; with expensive ones, a shared fixed-point tree. Future
-work: adaptive publish intervals, closed-loop trees and other architectures.
+iterations in equal time. The granularity of the work matters more than the format: use root
+parallelization unless iterations are expensive and the deadline short; then use a shared
+fixed-point tree. Future work: adaptive publish intervals and closed-loop trees.

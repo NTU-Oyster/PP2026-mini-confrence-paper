@@ -8,8 +8,8 @@ All scaling numbers are for $N=10^6$ iterations from the interleaved runs of
 \centering
 \includegraphics[width=\textwidth]{fig2_speedup}
 \caption{RQ1 and RQ5: speedup over the sequential search versus threads, $N=10^6$, 100
-  states $\times$ 5 seeds per point, all schemes interleaved in one job (median; band:
-  interquartile range over states and seeds). The dotted line is ideal speedup up to the 8
+  states $\times$ 5 seeds per point, all schemes interleaved in one job (\Fbf, PIMC: a second
+  such job; median; band: interquartile range over states and seeds). The dotted line is ideal speedup up to the 8
   physical cores; 16 threads use SMT. Columns: 1, 8 and 64 rollouts per expanded leaf.
   \Fc{D}{B} buffers the top $D$ levels and publishes every $B$ iterations (\S\ref{sec:pack}).}
 \label{fig:speedup}
@@ -39,8 +39,9 @@ Raising $m$ moves tree parallelization from slowdown to speedup. With $m=8$ the 
 parallelization. On 16 threads SMT adds nothing to root parallelization
 (\V{rsp:m64:p16:root}$\times$) but helps the formats that wait least: \Fix reaches
 \V{rsp:m64:p16:FIX64}$\times$, while \Flock falls to \V{rsp:m64:p16:F64_LOCK}$\times$.
-PIMC (earlier runs, same protocol) reached \V{sp:m1:b1e6:p8:pimc}$\times$ with $m=1$ on 8
-threads because its iterations do less work; its self-speedup is \V{ssp:m1:b1e6:p8:pimc}$\times$.
+\Fbf behaves like the other CAS formats (\V{vsp:m1:p8:BF16_CAS}$\times$ with $m=1$,
+\V{vsp:m64:p8:BF16_CAS}$\times$ with $m=64$). PIMC reaches \V{vsp:m1:p8:pimc}$\times$ with $m=1$
+on 8 threads because its iterations do less work; its self-speedup is \V{vssp:m1:p8:pimc}$\times$.
 
 \subsection{RQ2: Synchronization cost}
 \label{sec:rq2}
@@ -92,13 +93,11 @@ slightly slower than \Fcas on one thread (ratio \V{rratio:m1:p1:F64_CAS/FIX64}),
 conversion to an integer is pure overhead. Under contention it is faster by
 \V{rratio:m1:p8:F64_CAS/FIX64}$\times$ on 8 physical cores and
 \V{rratio:m1:p16:F64_CAS/FIX64}$\times$ under SMT. With $m=64$ the
-gap shrinks to \V{rratio:m64:p8:F64_CAS/FIX64}$\times$ on 8 threads. The smaller \Fthirtytwo
-node does not help: \Fthirtytwo is \emph{slower} than \Fcas on 8 threads (ratio
-\V{rratio:m1:p8:F64_CAS/F32_CAS}). Its 24-byte nodes are packed with 8-byte alignment, so some
-nodes straddle two cache lines. Aligning them to 32 bytes (Table~\ref{tab:formats}) removes
-the loss: aligned \Fthirtytwo is \V{rratio:m1:p8:F32_CAS/F32_CAS_A32}$\times$ faster on 8
-threads, as fast as \Fcas (\V{rratio:m1:p8:F64_CAS/F32_CAS_A32}), and unchanged on one thread
-(\V{rratio:m1:p1:F32_CAS/F32_CAS_A32}). The smaller node buys nothing: the tree fits in L2.
+gap shrinks to \V{rratio:m64:p8:F64_CAS/FIX64}$\times$ on 8 threads. \Fthirtytwo is even
+\emph{slower} than \Fcas on 8 threads (ratio \V{rratio:m1:p8:F64_CAS/F32_CAS}): its 24-byte nodes,
+packed with 8-byte alignment, can straddle two cache lines. Aligned to 32 bytes
+(Table~\ref{tab:formats}) it is as fast as \Fcas (\V{rratio:m1:p8:F64_CAS/F32_CAS_A32}); the
+smaller node buys nothing because the tree fits in L2.
 
 \begin{figure*}[t]
 \centering
@@ -139,8 +138,9 @@ small. The root value error is the same as for FP64 (\V{mae:p1:b1e7:FIX64} vs.\
 \paragraph{FP32}
 \Fthirtytwo matches FP64 up to $10^6$ iterations. At $10^7$ its paired difference is
 \V{agd:p1:b1e7:F32_CAS} points [\V{agdlo:p1:b1e7:F32_CAS}, \V{agdhi:p1:b1e7:F32_CAS}] with one
-thread and \V{agd:p8:b1e7:F32_CAS} [\V{agdlo:p8:b1e7:F32_CAS}, \V{agdhi:p8:b1e7:F32_CAS}] with 8,
-and its root value error is ten times that of FP64 (\V{mae:p1:b1e7:F32_CAS}). This is the
+thread and \V{agd:p8:b1e7:F32_CAS} [\V{agdlo:p8:b1e7:F32_CAS}, \V{agdhi:p8:b1e7:F32_CAS}] with 8
+(250 states; the interval contains zero), and its root value error is ten times that of FP64
+(\V{mae:p1:b1e7:F32_CAS}). This is the
 swamping effect of \S\ref{sec:method}: at $10^7$ visits the sums of the most visited actions
 exceed $2^{17}$, where every reward is rounded to a multiple of $2^{-6}$.
 
@@ -151,8 +151,8 @@ mean reward of frequently visited actions is wrong at any budget.
 
 \paragraph{Parallel nondeterminism}
 On 8 threads the formats behave as on one thread: up to $10^6$ iterations the paired
-differences of \Flock, \Fthirtytwo and \Fix from \Fcas are below one point and all intervals
-contain zero. Root parallelization at the same total iterations is worse at small budgets
+differences of \Flock, \Fthirtytwo and \Fix from \Fcas are about one point or less and all
+intervals contain zero. Root parallelization at the same total iterations is worse at small budgets
 (\V{agd:p8:b1e4:root} points at $10^4$), because its iterations are spread over 8 shallower
 trees. PIMC agrees on only \V{ag:p8:b1e6:pimc}\% at $10^6$; with strategy
 fusion~\cite{frank1998search,long2010pimc} this measures its distance from ISMCTS, not its strength.
@@ -168,14 +168,14 @@ fusion~\cite{frank1998search,long2010pimc} this measures its distance from ISMCT
 \paragraph{Equal time}
 Figure~\ref{fig:pareto} gives every scheme the same 10\,ms. With $m=1$, root parallelization
 dominates: \V{prps:t10ms:m1:root}\,M rollouts/s and \V{pag:t10ms:m1:root}\% agreement, against
-about \V{prps:t10ms:m1:FIX64}\,M and \V{pag:t10ms:m1:FIX64}\% for \Fix. With $m=64$ the order of
-quality flips: \Fix agrees on \V{pag:t10ms:m64:FIX64}\% against \V{pag:t10ms:m64:root}\% for
-root parallelization, a paired difference of +\V{pdr:t10ms:m64:FIX64} points
-[\V{pdrlo:t10ms:m64:FIX64}, \V{pdrhi:t10ms:m64:FIX64}], although root parallelization performs
-more rollouts. Each of its 8 trees gets an eighth of the iterations, too few to resolve the
-decision. At 100\,ms all schemes have enough iterations and the difference vanishes
-(\V{pdr:t100ms:m64:FIX64} [\V{pdrlo:t100ms:m64:FIX64}, \V{pdrhi:t100ms:m64:FIX64}]). This is the
-regime where a shared tree pays off, and in it \Fix and \Fcas give equal quality.
+about \V{prps:t10ms:m1:FIX64}\,M and \V{pag:t10ms:m1:FIX64}\% for \Fix. With $m=64$ it performs
+more rollouts but no longer leads: \Fix differs from it by +\V{pdr:t10ms:m64:FIX64} points
+[\V{pdrlo:t10ms:m64:FIX64}, \V{pdrhi:t10ms:m64:FIX64}] at 10\,ms and \V{pdr:t100ms:m64:FIX64}
+[\V{pdrlo:t100ms:m64:FIX64}, \V{pdrhi:t100ms:m64:FIX64}] at 100\,ms, and wins clearly only at
+1\,ms (+\V{pdr:t1ms:m64:FIX64} [\V{pdrlo:t1ms:m64:FIX64}, \V{pdrhi:t1ms:m64:FIX64}]; \Fcas
++\V{pdr:t1ms:m64:F64_CAS}), where each of the 8 private trees gets too few iterations to
+resolve the decision. A shared tree pays off in quality only when iterations are expensive and
+scarce.
 
 \subsection{RQ4: Predicting larger thread counts}
 \label{sec:rq4}
@@ -249,15 +249,14 @@ funnelling every iteration through one node. Publishing every iteration ($B=1$) 
 On one thread \Fpack matches \Fcas at every budget (all intervals contain zero), as it must:
 its sums are exact. On 8 threads we make \V{holmn} comparisons (\Fpack, \Fc{2}{16} and
 \Fc{4}{64} at four budgets), so we correct their bootstrap $p$-values with Holm's
-method. Only \V{holmsig} survives: \Fc{4}{64} at $10^4$ iterations loses
+method. Only \V{holmsig} survive, both for \Fc{4}{64}: it loses
 \V{xagdn:p8:b1e4:PACK64_D4B64} points [\V{xagdlo:p8:b1e4:PACK64_D4B64},
-\V{xagdhi:p8:b1e4:PACK64_D4B64}] (adjusted $p=\V{hph:b1e4:PACK64_D4B64}$), close to the loss of
-root parallelization (\V{agdn:p8:b1e4:root} points). Its losses at $10^5$ and $10^6$
-(\V{xagdn:p8:b1e5:PACK64_D4B64} and \V{xagdn:p8:b1e6:PACK64_D4B64} points) are nominally
-significant but not after correction (adjusted $p=\V{hph:b1e5:PACK64_D4B64}$ and
-\V{hph:b1e6:PACK64_D4B64}), and neither is the one interval of \Fpack that excludes zero
-(\V{xagd:p8:b1e7:PACK64} points at $10^7$, adjusted $p=\V{hph:b1e7:PACK64}$). The mechanism
-predicts a loss that shrinks with budget: other threads see an update at the top levels up to
+\V{xagdhi:p8:b1e4:PACK64_D4B64}] at $10^4$ iterations (adjusted $p=\V{hph:b1e4:PACK64_D4B64}$),
+close to the loss of root parallelization (\V{agdn:p8:b1e4:root} points), and
+\V{xagdn:p8:b1e5:PACK64_D4B64} [\V{xagdlo:p8:b1e5:PACK64_D4B64}, \V{xagdhi:p8:b1e5:PACK64_D4B64}]
+at $10^5$ (adjusted $p=\V{hph:b1e5:PACK64_D4B64}$); at $10^6$ the loss is
+\V{xagdn:p8:b1e6:PACK64_D4B64} points. Every interval of \Fpack and \Fc{2}{16} contains zero.
+The mechanism predicts a loss that shrinks with budget, as observed: other threads see an update at the top levels up to
 $B$ iterations late and never see its virtual loss, so near the root the threads explore as if
 their trees were private. In the sweep (Fig.~\ref{fig:sweep}, right) only the extremes lose
 clearly: $D=$ all (\V{swagd:PACK64_D32B64} points) and $B=256$ (\V{swagd:PACK64_D4B256}).
@@ -268,13 +267,13 @@ More iterations did not buy better decisions. With $m=1$ and 100\,ms, \Fc{4}{64}
 \V{xprps:t100ms:m1:PACK64_D4B64}\,M iterations per second against
 \V{xprps:t100ms:m1:FIX64}\,M for \Fix, and its agreement differs from that of \Fix by
 \V{xpdf:t100ms:m1:PACK64_D4B64} points [\V{xpdflo:t100ms:m1:PACK64_D4B64},
-\V{xpdfhi:t100ms:m1:PACK64_D4B64}]. For $m\in\{1,8\}$ every paired interval against \Fix
-contains zero, and root parallelization remains best with $m=1$. With $m=64$ and 10\,ms all
-shared trees beat root parallelization by
-\V{xpdr:t10ms:m64:FIX64}--\V{xpdr:t10ms:m64:PACK64_D2B16} points and combining adds nothing
-over \Fix. At 1\,ms \Fc{4}{64} falls \V{xpdfn:t1ms:m64:PACK64_D4B64} points behind \Fix: each
-thread then completes about \V{xpitp:t1ms:m64:PACK64_D4B64} iterations, so the top levels are
-published only a few times.
+\V{xpdfhi:t100ms:m1:PACK64_D4B64}]; root parallelization remains best with $m=1$. Of the 18
+intervals of \Fc{2}{16} and \Fc{4}{64} against \Fix (3 deadlines, 3 values of $m$), one is
+positive, uncorrected (\Fc{2}{16}, $m=8$, 100\,ms: +\V{xpdf:t100ms:m8:PACK64_D2B16}
+[\V{xpdflo:t100ms:m8:PACK64_D2B16}, \V{xpdfhi:t100ms:m8:PACK64_D2B16}]); the negative ones are at
+1\,ms or for \Fc{4}{64} with $m=64$, down to $-$\V{xpdfn:t1ms:m64:PACK64_D4B64} points at
+1\,ms, where each thread completes about \V{xpitp:t1ms:m64:PACK64_D4B64} iterations and the top
+levels are published only a few times.
 
 \subsection{Two sockets}
 \label{sec:ws}
@@ -316,6 +315,8 @@ reaches only \V{wsp:m1:p8:root}$\times$ on 8 threads here (\V{rsp:m1:p8:root}$\t
 cluster) although its cycles per iteration grow only from \V{pcyc:m1:p1:root} to
 \V{pcyc:m1:p8:root}. The cause is the clock: alone, the sequential search runs at
 \V{clkghz:ws:m1:serial:p1}\,GHz, but with 8 busy cores each runs at \V{clkghz:ws:m1:root:p8}\,GHz
-(36 cores: \V{clkghz:ws:m1:root:p36}). Counted in cycles, root parallelization reaches
-\V{clkcsp:ws:m1:root:p8}$\times$ on 8 threads. Workstation speedups therefore include this
+(36 cores: \V{clkghz:ws:m1:root:p36}), and the threads are on a CPU \V{clkutil:ws:m1:root:p8} of
+the time. Counted in cycles, root parallelization reaches \V{clkcsp:ws:m1:root:p8}$\times$ on 8
+threads. On the cluster (clock sampled from \texttt{/proc/cpuinfo}) the 8 busy cores stay at
+\V{clkghz:cluster:m1:root:p8}\,GHz (sequential: \V{clkghz:cluster:m1:serial:p1}). Workstation speedups therefore include this
 turbo penalty; we use them only to compare schemes on the same machine.

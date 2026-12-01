@@ -60,6 +60,15 @@ environment (`scripts/record_env.sh`) and runs shards until its time is nearly u
 paper, all jobs ran on the same node (`sbatch -w <node>`). The shards took 10 hours of run time in
 total (sum over `results/raw/queue.log`). Without Slurm, `scripts/run_queue.sh all` runs the same list directly.
 
+The paper's multi-threaded quality, equal-time, combining-sweep and BF16/PIMC scaling results
+come from a second list run with the same executable (`results/rerun_v2/`, 147 shards, 6 hours):
+
+```sh
+QLOG=results/rerun_v2/queue.log sbatch scripts/queue.sbatch v2all
+```
+
+`results/provenance.md` lists which code version produced each figure and table.
+
 Thread placement is fixed by `OMP_PROC_BIND=close OMP_PLACES=cores` (set in `run_queue.sh`).
 
 ## Reproduce the tables, figures and paper
@@ -70,7 +79,12 @@ python3 analyze.py       # results/raw -> results/summary/*.csv
 python3 fit_model.py     # RQ4 model, Fig. 7
 python3 plot_scaling.py  # Figs. 2-4
 python3 plot_quality.py  # Figs. 5-6
+python3 stats_equiv.py   # equivalence tests, Holm correction
+python3 fit_usl.py; python3 depth_summary.py; python3 microbench_summary.py
+python3 perf_summary.py; python3 clock_summary.py   # workstation counters, clock rates
+python3 plot_ext.py; python3 plot_ws.py
 python3 make_tex.py      # paper/generated/{values,tab_*}.tex
+python3 compare_v2.py    # results/rerun_v2/compare.md (values before/after the second rerun)
 cd ../paper && latexmk -pdf main.tex
 ```
 

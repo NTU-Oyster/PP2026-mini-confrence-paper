@@ -37,8 +37,9 @@ parallel time; we report the median and interquartile range over the 500 runs. T
 the search only, including thread start-up. Because schemes can walk paths of different
 length, we also report the wall time per node visit. Pairwise comparisons use the geometric
 mean of the per-run time ratio with a 95\% bootstrap interval over states. \Fbf and PIMC
-come from an earlier, separate set of runs with the same protocol, so we quote them only
-against their own sequential baseline from those runs.
+ran in a second interleaved job of the same executable, together with the sequential search
+and \Fcas, so we quote them against that job's sequential runs; its \Fcas medians differ from
+those of the main job by at most \V{v2sdev}\%.
 
 \paragraph{Microbenchmark (RQ2)}
 To separate the cost of the update from the search, $p$ threads repeatedly update one shared
@@ -66,9 +67,10 @@ For the speed--quality trade-off, every scheme gets the same wall-clock limit (1
 \paragraph{Combining parameters and quality (RQ5)}
 A sweep varies $D\in\{1,2,3,4,6,\text{all}\}$ at $B=64$ and $B\in\{1,4,16,256\}$ at $D=4$ on
 50 states $\times$ 2 seeds with 8 and 16 threads. Quality of \Fpack and write combining uses
-the same reference and metric as RQ3, with \Fcas rerun in the same jobs as the paired baseline
-on 8 threads; with one thread the search is deterministic, so \Fpack is paired with the \Fcas
-runs above. The equal-time runs add \Fix and root parallelization.
+the same reference and metric as RQ3; on 8 threads these schemes run in the same processes as
+the RQ3 runs, so they share its \Fcas baseline. With one thread the search is deterministic, so
+\Fpack is paired with the \Fcas runs above. The equal-time runs likewise include every scheme
+in one list.
 
 \paragraph{Sanity check}
 Duplicate matches (each deal played twice with seats swapped, \V{pairs} pairs) against a

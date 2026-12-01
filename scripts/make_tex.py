@@ -116,6 +116,9 @@ def main():
     if (SUMMARY / "rerun_scaling.csv").exists():
         rerun_values(v)
         ratio_table()
+    if (SUMMARY / "v2s_scaling.csv").exists():
+        v2s_values(v)
+    check_values(v)
     if (SUMMARY / "ws_scaling.csv").exists():
         ws_values(v)
     clock_values(v)
@@ -254,6 +257,45 @@ def rerun_values(v):
             v[f"dupd:D{d}"] = f2(r["shared_updates_med"])
             v[f"dtime:D{d}"] = f"{1000 * float(r['time_med_s']):.0f}"
             v["dstates"] = r["states"]
+
+
+def check_values(v):
+    """Single-thread check of the second rerun: every column except timing must equal the
+    original p = 1 shard. chkrows: rows compared; chkdiff: rows with any difference."""
+    raw = ROOT / "results" / "raw"
+    pairs = [("rerun_v2/check/p1_N100000_b0.csv", "quality/p1_N100000_b0.csv"),
+             ("rerun_v2/check/ext_p1_N100000_b0.csv", "ext/quality/p1_N100000_b0.csv")]
+    n = bad = 0
+    for new, old in pairs:
+        a, b = raw.parent / new, raw / old
+        if not (a.exists() and b.exists()):
+            return
+        key = lambda r: (r["format"], r["state_id"], r["seed"])
+        oldr = {key(r): r for r in csv.DictReader(open(b))}
+        for r in csv.DictReader(open(a)):
+            o = oldr.get(key(r))
+            n += 1
+            bad += o is None or any(r[c] != o[c] for c in r if c != "wall_time_s")
+    v["chkrows"] = str(n)
+    v["chkdiff"] = str(bad)
+
+
+def v2s_values(v):
+    """BF16-CAS and PIMC scaling from the second rerun (same executable as rerun_scaling.csv;
+    serial, F64-CAS, BF16-CAS and PIMC interleaved). Keys: vsp:m1:p8:pimc. v2sdev: largest
+    deviation (%) of its F64-CAS median speedups from those of rerun_scaling.csv."""
+    main = {(r["playouts"], r["threads"]): float(r["speedup_med"])
+            for r in rows("rerun_scaling.csv") if r["series"] == "F64_CAS"}
+    dev = []
+    for r in rows("v2s_scaling.csv"):
+        k = f"m{r['playouts']}:p{r['threads']}:{r['series']}"
+        v["vsp:" + k] = f2(r["speedup_med"])
+        v["vssp:" + k] = f2(r["self_speedup_med"])
+        v["veff:" + k] = pct(r["efficiency_med"], 0)
+        v["vruns:" + k] = r["runs"]
+        if r["series"] == "F64_CAS" and (r["playouts"], r["threads"]) in main:
+            dev.append(abs(float(r["speedup_med"]) / main[(r["playouts"], r["threads"])] - 1))
+    v["v2sdev"] = f"{100 * max(dev):.0f}"
 
 
 def usl_values(v, prefix, key):

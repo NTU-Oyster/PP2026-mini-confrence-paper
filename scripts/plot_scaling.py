@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """Figures 2-4: speedup, efficiency and contention against threads.
 Data: the interleaved rerun (results/summary/rerun_scaling.csv; every scheme of a
-(state, seed) in one process, in random order). BF16-CAS and PIMC were not rerun."""
+(state, seed) in one process, in random order). BF16-CAS and PIMC come from the second
+rerun with the same executable (results/summary/v2s_scaling.csv: serial, F64-CAS, BF16-CAS
+and PIMC interleaved in one process; speedups against that run's own sequential search)."""
 import csv
 
 from common import COLOR, MARK, NAME, SUMMARY, save, style
 
 plt = style()
 rows = list(csv.DictReader(open(SUMMARY / "rerun_scaling.csv")))
+V2S = SUMMARY / "v2s_scaling.csv"
+if V2S.exists():
+    rows += [r for r in csv.DictReader(open(V2S)) if r["series"] in ("BF16_CAS", "pimc")]
 PS = [1, 2, 4, 8, 16]
-SERIES = ["F64_LOCK", "F64_CAS", "F32_CAS", "FIX64", "PACK64", "PACK64_D2B16",
-          "PACK64_D4B64", "root"]
+SERIES = ["F64_LOCK", "F64_CAS", "F32_CAS", "FIX64", "BF16_CAS", "PACK64", "PACK64_D2B16",
+          "PACK64_D4B64", "root", "pimc"]
 MS = ["1", "8", "64"]
 BUDGET = "1000000"
 
@@ -41,6 +46,8 @@ def panels(name, col, ylabel, ideal, ylog):
             y = [float(r[p][col + "_med"]) for p in x]
             lo = [float(r[p][col + "_q1"]) for p in x]
             hi = [float(r[p][col + "_q3"]) for p in x]
+            if not x:
+                continue
             ax.plot(x, y, color=COLOR[s], marker=MARK[s], label=NAME[s])
             ax.fill_between(x, lo, hi, color=COLOR[s], alpha=0.07, lw=0)
         if ylog:
@@ -49,7 +56,7 @@ def panels(name, col, ylabel, ideal, ylog):
             ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
     axes[0].set_ylabel(ylabel)
     h, l = axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="outside upper center", ncol=5, frameon=False)
+    fig.legend(h, l, loc="outside upper center", ncol=6, frameon=False)
     save(fig, name)
 
 

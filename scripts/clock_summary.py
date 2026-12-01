@@ -7,13 +7,27 @@ Workstation (results/workstation/clock, perf stat per configuration, 10 states x
   ghz       cycles:u / task-clock: clock rate while running (user cycles; lower bound)
   speedup   serial wall / root wall, and the cycle-based speedup serial cycles / (root cycles / p)
 Cluster (results/rerun_v2/clock, /usr/bin/time -v): wall, CPU time (user + sys), utilization,
-context switches. Writes results/summary/clock.csv.
+context switches, and mhz: the clock of the job's busy cores, sampled every 0.2 s from
+/proc/cpuinfo (scripts/with_mhz.sh); per sample, each of the cores 0..p-1 counts with the
+faster of its two hardware threads (c, c+72), averaged over cores and samples.
+Writes results/summary/clock.csv.
 """
 import csv
 import pathlib
 import re
 
 from common import ROOT, SUMMARY
+
+
+def mean_mhz(path, p):
+    vals = []
+    for line in open(path):
+        if line.startswith("#"):
+            continue
+        f = dict(x.split(":") for x in line.split()[1:])
+        per = [max(float(f.get(str(c), 0)), float(f.get(str(c + 72), 0))) for c in range(p)]
+        vals.append(sum(per) / p)
+    return sum(vals) / len(vals) if vals else ""
 
 out = []
 ws = ROOT / "results" / "workstation" / "clock"
@@ -33,7 +47,7 @@ for pf in sorted(ws.glob("*.perf")):
     out.append(dict(machine="ws", playouts=m, scheme=s, threads=int(p), runs=len(runs),
                     wall_s=wall, cpu_s=task, util=task / (wall * int(p)),
                     ghz=ev["cycles"] / task / 1e9, cycles=ev["cycles"],
-                    page_faults=ev.get("page-faults", ""), ctx_switches=""))
+                    page_faults=ev.get("page-faults", ""), ctx_switches="", mhz=""))
 cl = ROOT / "results" / "rerun_v2" / "clock"
 for tf in sorted(cl.glob("*.time")) if cl.exists() else []:
     c = tf.with_suffix(".csv")
@@ -47,6 +61,7 @@ for tf in sorted(cl.glob("*.time")) if cl.exists() else []:
     cpu = g("User time (seconds)") + g("System time (seconds)")
     out.append(dict(machine="cluster", playouts=m, scheme=s, threads=int(p), runs=len(runs),
                     wall_s=wall, cpu_s=cpu, util=cpu / (wall * int(p)), ghz="", cycles="",
+                    mhz=mean_mhz(tf.with_suffix(".mhz"), int(p)) if tf.with_suffix(".mhz").exists() else "",
                     page_faults=g("Minor (reclaiming a frame) page faults"),
                     ctx_switches=g("Voluntary context switches") + g("Involuntary context switches")))
 # Speedups against the sequential search of the same machine and m.
@@ -67,4 +82,4 @@ for r in out:
           f"ghz {r['ghz'] if r['ghz'] == '' else round(r['ghz'], 2)} "
           f"sp {r['speedup'] if r['speedup'] == '' else round(r['speedup'], 2)} "
           f"cyc-sp {r['cycle_speedup'] if r['cycle_speedup'] == '' else round(r['cycle_speedup'], 2)} "
-          f"pf {r['page_faults']} cs {r['ctx_switches']}")
+          f"pf {r['page_faults']} cs {r['ctx_switches']} mhz {r['mhz'] if r['mhz'] == '' else round(r['mhz'])}")
